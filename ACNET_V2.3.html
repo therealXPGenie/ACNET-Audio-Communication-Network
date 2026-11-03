@@ -20118,14 +20118,21 @@ function _renderHTMLInto(htmlStr, baseUrl, container) {
     } catch(_) { scopedCss = styles; }
   }
   container.innerHTML = (scopedCss ? `<style>${scopedCss}</style>` : '') + bodyHtml;
-  container.addEventListener('click', e => {
-    const a = e.target.closest('a[href]');
+  // Keep links inside the ACNET browser.  Do not let a relayed page hand
+  // navigation back to the host browser (or open a new tab/window).
+  const interceptRenderedLink = e => {
+    const path = e.composedPath ? e.composedPath() : [];
+    const a = path.find(el => el && el.tagName === 'A' && el.getAttribute && el.getAttribute('href'))
+      || (e.target && e.target.closest && e.target.closest('a[href]'));
     if (!a) return;
     const href = a.getAttribute('href');
     if (!href || href.startsWith('#')) return;
     e.preventDefault();
+    e.stopPropagation();
+    if (e.stopImmediatePropagation) e.stopImmediatePropagation();
     try { navTo(new URL(href, _base || location.href).href); } catch(_) { navTo(href); }
-  });
+  };
+  container.addEventListener('click', interceptRenderedLink, true);
 }
 
 /* ── Faithful HTML renderer — direct innerHTML injection, works on file:// ── */
@@ -20223,7 +20230,9 @@ function _renderHTMLFaithful(htmlStr, baseUrl, container) {
     // Deliberately NO allow-scripts — page JS would re-hide content.
     const iframe = document.createElement('iframe');
     iframe.setAttribute('data-acnet-iframe', '1');
-    iframe.setAttribute('sandbox', 'allow-same-origin allow-popups allow-forms');
+    // Keep navigation inside ACNET.  In particular, do not grant the
+    // sandbox popup escape hatch to links from decompressed content.
+    iframe.setAttribute('sandbox', 'allow-same-origin allow-forms');
     // flex:1 + height:0 lets the iframe fill the flex container and scroll internally
     iframe.style.cssText = 'flex:1;width:100%;height:0;min-height:0;border:none;background:#fff;display:block;';
     iframe.srcdoc = iframeDoc;
@@ -20232,17 +20241,22 @@ function _renderHTMLFaithful(htmlStr, baseUrl, container) {
     iframe.addEventListener('load', () => {
       try {
         const idoc = iframe.contentDocument || iframe.contentWindow.document;
-        // Intercept link clicks → ACNET navigation
-        idoc.addEventListener('click', e => {
-          const a = e.composedPath
-            ? e.composedPath().find(el => el && el.tagName === 'A' && el.getAttribute && el.getAttribute('href'))
-            : e.target.closest && e.target.closest('a[href]');
+        // Intercept link clicks in capture phase before the iframe's default
+        // action can navigate its document or reach the outer browser.
+        const interceptIframeLink = e => {
+          const path = e.composedPath ? e.composedPath() : [];
+          const a = path.find(el => el && el.tagName === 'A' && el.getAttribute && el.getAttribute('href'))
+            || (e.target && e.target.closest && e.target.closest('a[href]'));
           if (!a) return;
           const href = a.getAttribute('href');
           if (!href || href.startsWith('#')) return;
           e.preventDefault();
+          e.stopPropagation();
+          if (e.stopImmediatePropagation) e.stopImmediatePropagation();
           try { navTo(new URL(href, _base || location.href).href); } catch(_) { navTo(href); }
-        });
+        };
+        idoc.addEventListener('click', interceptIframeLink, true);
+        if (iframe.contentWindow) iframe.contentWindow.addEventListener('click', interceptIframeLink, true);
       } catch(_) {}
     });
 
