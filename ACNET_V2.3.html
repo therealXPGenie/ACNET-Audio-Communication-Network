@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- ACNET V2.3-40 (2026-11-14): V2.3-39 + Fountain repair silence / late-repair re-arm (device: V2.3-39, CYRINX R70, Fountain ON + SSTV IMG ON — transfer G1Z lost chunk 68, client NAKLed [68] 12x, relay re-sprayed twice but both re-sprays collided with the client's duplicate NAKL TX, then the late-repair cap (2) stopped it). (1) Repair silence: new _fountainRepairSilenceMs() — the relay waits after hearing a NAKL before re-spraying, so the client's duplicate NAKL (R66 ACK diversity: same frame twice on complementary interleavers, ~2.15 s apart on CYRINX) finishes and the client's post-TX mute lifts before the repair chunk TXes. CYRINX/GGwave 3000 ms fixed; slow modems _fountainFrameAirMs('NAKL:XXX:1,2,3') + 2000 ms. Applies to the late repair AND the in-window repair loop (same risk: 0TJ worked only because the relay happened to decode the second copy). (2) Late-repair cap _FOUNTAIN_LATE_REPAIR_MAX 2 -> 4, so a NAKL arriving after the old cap still triggers a re-spray. V2.3-39 engagement fix, spray gap, 4FSK budget, COLLECT watchdog, IMAGES-REQ retry, SSTV announce delay, ACK/NAKL timing and CYRINX spray values unchanged. -->
 <!--
 ACNET LICENSING / THIRD-PARTY NOTICE
 ACNET project license: GNU GPL v3.0 (see repository LICENSE).
@@ -14,10 +15,40 @@ represented as bundled.
 See ACKNOWLEDGEMENTS.md, NOTICE and THIRD_PARTY_LICENSES/ in the release.
 -->
 
+<!-- ACNET PD290 DIRTY-CHANNEL RECOVERY R1: bounded incremental VIS scanning, throttled fallback sync search, cooperative work cap, and automatic stale/false-lock recovery prevent noisy/occupied channels from freezing the SSTV decoder. -->
+<!-- ACNET TELEMETRY DUAL-PORT VALIDATION: production TTY wire/DSP preserved after regression testing; adds a deterministic A↔B production-path virtual sound-card/audio stress harness for encoder/modulator/demodulator/FEC/CRC validation. -->
+<!-- ACNET DTMF WEB R1: 12-key telephone-tone packet transport with CRC-16, streaming dual-tone detection, CHK/ACK relay browsing, and compact text-first page responses. -->
+<!-- ACNET DTMF WEB R2 UNRESTRICTED: removes the DTMF-only 1 KB/text-only browser downgrade and cache exclusion. DTMF now uses the normal compressed/renderable browser response pipeline and long-body cap, while retaining short 36B CHK payloads and DTMF-specific ACK/turnaround timing for telephone-link reliability. -->
+<!-- ACNET MANUAL TX/RX CURSORS R1: independent draggable PRE/data-tone headers for 2-FSK/4-FSK and MARK/SPACE for TTY; RX cursors feed production detectors, TX cursors feed production encoders; local persistence + per-side reset. -->
+<!-- ACNET CYRINX R70 BPSK ACK MAX RELIABILITY: R67 slow client turnaround retained. ACK copies are spaced beyond worst observed first-copy decode rejection time; relay ACK windows use ACK-R4-only decoding, full failed-frame flushing, safe soft combining, and ACK-only TX gain. -->
+<!-- ACNET CYRINX R41 NATIVE COLLECT STATE: Cyrinx now drives ACNET decoder.state LOCK/COLLECT/DECODE, RX-busy timing and ACK re-arm safety. -->
+<!-- ACNET CYRINX R7 WINDOWS REAL-LEVEL FIX: preserves the R2/R3/R4/R5 OFDM wire format; uses canonical-style SNR/pilot reliability, channel-insensitive CP acquisition, CRC-gated fine-sync fallback, and bounded clock-diversity retries for real speaker/mic links. -->
+<!-- ACNET TTY R30 WINDOWS 11 AUDIO-HARDENED: preserves R29 dual-clock 300/450/600 PHY while removing Windows audio-clock assumptions: native-rate-first AudioContext/capture, raw-track reassertion, batched AudioWorklet delivery, sample-clock TTY tail timing, and 48/96 kHz irregular-callback regression tests. -->
+<!-- R30 Windows policy: do not force the Windows shared-mode engine to 44.1 kHz; let Web Audio use the native route clock and resample once at ACNET's deterministic 44.1 kHz modem boundary. -->
+<!-- ACNET TTY-R28 300/450 MAX RELIABILITY: production-decoder validated midrate hardening. 300 is protected-only on receive; 300/450 use longer compatible training, finer phase search, tolerant CRC-gated sync, and acquisition-only 0x16->0x31 four-bit alias recovery. 45.45/75/600 payload/wire behavior retained. -->
+<!-- ACNET TTY R24 MAX RELIABILITY — INTERNAL SIM VALIDATED: R23 low-speed backlog/tail fixes retained; protected RS receives false-control hardening so a channel-corrupted in-word EOT cannot terminate FEC before RS/outer-parity/CRC validation. Includes deterministic false-EOT regression simulation. -->
+<!-- ACNET TTY-R23 MAX-RELIABILITY FINAL-SIM: backlog-safe heritage tail finalization + expanded internal impairment matrix; derived from R20. R20: preserves the R19 unified 45.45/75/300/450/600 slider and all legacy/protected over-air formats while repairing low-speed carrier detection, adding robust slow-tone hygiene, baud-adaptive rescan/backlog timing, low/300 multi-phase 8N2 timing confirmation, and 300-baud AFC. 600-baud protected framing remains unchanged. -->
+<!-- R20 low-speed reliability: 45.45/75 now return real tone-capture evidence so shared tail logic cannot mistake a valid carrier for silence; slow receive windows use local DC rejection, impulse limiting, wider drift diversity and weighted voting. -->
+<!-- R17 post-ACK collect hold retained: relay remains in RX/collect for at least 2 seconds after every intercepted TTY chunk ACK before the next chunk can transmit. -->
+<!-- R15 reliability patch: keeps the R14 over-air protected format while adding soft-byte Chase RS recovery, one-surviving-flag acquisition, stronger redundant sync, baud-adaptive short chunks, duplicated compact ACK payloads, and deterministic chunk re-arm. -->
+<!-- ACNET TTY300-R15 GGWAVE-RELIABILITY: preserves the R7 protected wire format and diversity interception while adding click-free frequency slewing, DC rejection, impulse winsorization, tone-capture/purity scoring, adaptive noise-floor gating, weighted symbol voting, AFC slew control, and tone-aware carrier/tail detection. -->
+<!-- ACNET GGwave Mail One-Frame Retro Fix: compact legacy-readable X-ACNET-Mail envelope; exact 140B callsign/crypto/CRC budget; no ggwave truncation. -->
+<!-- ACNET_89 JINA CACHE BYPASS (from ACNET_88): Jina CERN cache is empty (260B, verified 2026-10-25), while Jina Wikipedia is full (19375B) — so Jina is not down, its CERN snapshot is stale. Fix: Jina entry now sends x-no-cache: true. Verified 2026-10-26, Origin:null, CERN: GET with that header 200 ACAO null 2513B both markers, no cache warning; OPTIONS preflight 200 ACAO null Allow-Headers x-no-cache, so the browser allows it. Applied to both probe and relay, Jina only — all other routes still send no custom headers. 88 empty-markdown rejection kept as safety net. -->
+<!-- ACNET_88 EMPTY-JINA FALLTHROUGH (from ACNET_87): Jina CERN cache now returns 200 with empty Markdown Content (260B, body marker missing) while Jina Wikipedia still returns 19375B full — Jina is not down, its CERN snapshot is empty. tryProxy now rejects jinaMarkdown text whose Markdown Content section is <20 chars, so the relay falls through to replyfast instead of sending a title-only page. Probe [0] will still fail for CERN (correctly); [AUTO] should now pass via replyfast. -->
+<!-- ACNET_87 LAST-RESORT READER (from ACNET_86): urltomd.rootnest.ai added LAST in the pool as a last-resort reader, not a normal pass. CERN: 200 ACAO * but 93B title-only (fails fixed CERN validator); Wikipedia: 200 ACAO * 11984B full markdown. Probe shows it skipped (amber, not eligible), relay tries it only after all full-content routes fail. Tested and NOT added 2026-10-25 late: crossorigin.me (403, no ACAO), corsproxy.com (closed), archive.li (closed). -->
+<!-- ACNET_86 READER BACKUP (from ACNET_85): md.replyfast.co.uk added as a second reader after Jina — a reader service, not a CORS proxy: JSON {markdown} with ACAO *, no key, 500/day per IP, CERN markers pass. Tested and NOT added 2026-10-25: urltomd (thin for CERN), Onto (404), Wayback (429 bot-block, archived not live), archive.ph (closed), translate.goog (429, no ACAO). -->
+<!-- ACNET_85 NO-WORKER POOL (from ACNET_84, per user request): custom Worker slot removed entirely — no deployment required. Public routes only: Jina, direct, corsfix (local origins), AllOrigins, cors.lol, eu.org, workers.dev, plus one-click cors-anywhere demo activation linked from the relay error page. Fresh 2026-10-25 checks: allorigins.get and cors.lol both passed after a gap, so throttling, not death, was the blocker. -->
+<!-- ACNET_83 SLOW-AMBER (from ACNET_82): no-cors probe timeout 8s->20s (allorigins took 9.5s when working, so 8s misclassified slow as unreachable), and a no-cors timeout now counts as slow/overloaded amber, not red dead. Pool unchanged. -->
+<!-- ACNET_82 THROTTLED-AMBER (from ACNET_81): a reachable-but-CORS-less route (usually 429/5xx) is now amber ⚠ throttled, counted separately from red unreachable, so the pane stops reading rate-limiting as dead endpoints. Pool unchanged. -->
+<!-- ACNET_81 CORS PROBE DIAGNOSTIC (from ACNET_80): a CORS NetworkError is now classified by a one-shot no-cors reachability probe — reachable-but-no-CORS-header (usually a 429/5xx error reply whose status the browser hides) vs unreachable. Pool unchanged. -->
+<!-- ACNET_80 CORS POOL FIX (from ACNET V2.2): pruned dead/auth-gated proxies, cors.lol fixed to api.cors.lol, cors.sh routes key-gated (skipped), cors-anywhere demo-locked (skipped on 403), probe target moved off example.com to info.cern.ch first-WWW page, probe timeout 12s->20s. -->
+<!-- ACNET Reliable CORS Pool Restore v5.43; 2FSK long-frame/ACK turnaround fix: airtime-balanced chunks + length-aware COLLECT watchdog.  ACNETGGwave payload/render fix: reference-sized GGwave web + ShowFile chunks, legacy CHK wire, callsign-safe requests, bare-Z4B recovery; Open.Mail Client Send Fix48. --><!-- ACNET R32 LONG-ARTICLE BROWSER: removes startup-frozen ~3061B response ceiling; 180k chunked web body cap, 9999 chunks, Z64 long-page compression with per-CHK CRC/ACK retry retained. -->
+<!-- ACNET HAM-3061 CAP: when HAM Mode is active, the complete relay browser response (HTTP/X-From headers + readable raw-text body) is hard-capped to 3061 UTF-8 bytes; normal browsing retains the long-article cap. -->
+<!-- ACNET OPEN.MAIL GROUP/RELAY WIRED R3: omr2 group resolver authoritative; Open.Mail service auto-routes without client relay entry; Open.Mail CHK payload = 160B at >=20 sym/s, 80B below 20 sym/s. -->
 <html lang="en"><head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"/>
-<title>ACNET V2.3</title>
+<title>ACNET V2.3-40</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
 
@@ -1074,6 +1105,17 @@ else if (typeof exports === 'object')
             <input type="checkbox" id="csCryptoToggle"/> Enable
           </label>
         </div>
+        <!-- Page images row (V2.3-3): optional Robot 36 SSTV, bottom of settings panel -->
+        <div class="cs-row" id="rowSstvImg">
+          <span class="cs-lbl">Page images</span>
+          <button class="cs-btn" id="sstvImgBtn" title="OPTIONAL: complement browsing with Robot 36 SSTV page images — the relay sends page images after each page, the client auto-receives them at the bottom of the page. Off by default, both ends must be on.">📷 SSTV IMG OFF</button>
+          <span style="font-size:.55rem;color:var(--dim)">Robot 36 · bottom of page</span>
+        </div>
+        <div class="cs-row" id="rowFountain">
+          <span class="cs-lbl">Fountain</span>
+          <button class="cs-btn" id="fountainBtn" title="OPTIONAL: spray all chunks back-to-back, one consolidated NAKL at the end for missing chunks — like Interacousta. Off by default, both ends must be on.">⛲ Fountain OFF</button>
+          <span style="font-size:.55rem;color:var(--dim)">spray + end-NAKL</span>
+        </div>
       </div>
     </div>
   </div>
@@ -1344,10 +1386,10 @@ else if (typeof exports === 'object')
       <button class="sstv-act danger" id="sstvCloseBtn" style="margin-left:auto;padding:3px 10px">✕ LEAVE SSTV</button>
     </div>
     <div class="sstv-body active" id="sstvEncBody">
-      <div class="sstv-info"><strong>PD290</strong> · conventional VIS 94 · 800×616 · YCbCr · ~289s  |  Drop image → Encode → Play through speaker for OTA TX</div>
+      <div class="sstv-info"><label>Mode <select id="sstvEncModeSel" class="sstv-act" style="padding:2px 6px"><option value="pd290">PD290 · 800×616 · ~5 min</option><option value="robot36">Robot 36 · 320×240 · ~37 s</option></select></label> <span id="sstvEncModeInfo"><strong>PD290</strong> · conventional VIS 94 · 800×616 · YCbCr · ~289s</span> | Drop image → Encode → Play through speaker for OTA TX</div>
       <div class="sstv-row">
         <div style="display:flex;flex-direction:column;gap:8px;flex:1;min-width:0">
-          <div class="sstv-drop" id="sstvDrop">📁 Drop image here or click to select<br><span style="font-size:.55rem;color:var(--dim)">JPEG · PNG · WEBP · BMP — cropped to 800×616</span></div>
+          <div class="sstv-drop" id="sstvDrop">📁 Drop image here or click to select<br><span style="font-size:.55rem;color:var(--dim)" id="sstvDropHint">JPEG · PNG · WEBP · BMP — cropped to 800×616</span></div>
           <input type="file" id="sstvFileIn" accept="image/*" style="display:none">
           <div class="sstv-canvas-wrap" id="sstvEncCanvasWrap" style="display:none">
             <canvas id="sstvEncCanvas" width="800" height="616" style="max-width:100%;height:auto"></canvas>
@@ -1376,7 +1418,7 @@ else if (typeof exports === 'object')
           </div>
         </div>
         <div class="sstv-controls" style="min-width:200px">
-          <div class="sstv-info"><strong>PD290</strong> · conventional VIS 94 · 800×616 · YCbCr · ~289s<br>Point speaker at mic · Duplex must be OFF</div>
+          <div class="sstv-info"><label>Mode <select id="sstvDecModeSel" class="sstv-act" style="padding:2px 6px"><option value="pd290">PD290 · 800×616 · ~5 min</option><option value="robot36">Robot 36 · 320×240 · ~37 s</option></select></label> <span id="sstvDecModeInfo"><strong>PD290</strong> · conventional VIS 94 · 800×616 · YCbCr · ~289s</span><br>Point speaker at mic · Duplex must be OFF</div>
           <div class="sstv-status" id="sstvDecStatus">Idle.</div>
           <div class="sstv-progress"><div class="sstv-prog-fill" id="sstvDecProg"></div></div>
           <div class="sstv-sig">
@@ -1954,6 +1996,32 @@ function _acnetAirtimePayloadBudget(nonPayloadBytes, targetMs){
 // but choose a smaller application payload from an airtime budget. Legacy
 // clients accept arbitrary CHK payload lengths, so this is fully wire-compatible.
 function _acnet2FskNormalFetchPayloadBudget(nonPayloadBytes){
+  const sr = Math.max(1, (CFG && CFG.symbolRate) || 10);
+  const targetMs = sr >= 70 ? 24000
+       : sr >= 50 ? 28000
+       : sr >= 36 ? 32000
+       : sr >= 30 ? 36000
+       : sr >= 26 ? 40000
+       : sr >= 20 ? 46000
+       : sr >= 16 ? 56000
+       : sr >= 10 ? 76000
+       : 90000;
+  const rateCap = sr >= 50 ? 112
+       : sr >= 30 ? 104
+       : sr >= 20 ? 88
+       : sr >= 16 ? 84
+       : sr >= 10 ? 68
+       : 56;
+  return Math.max(32, Math.min(rateCap, _acnetAirtimePayloadBudget(nonPayloadBytes, targetMs)));
+}
+// [V2.3-38] 4FSK mirrors the 2FSK airtime-balanced payload, same tables.
+// 4FSK carries 2 bits/symbol, so the same byte caps take roughly half the
+// 2FSK airtime (68B at 10 sym/s is ~43 s on the air instead of ~76 s), well
+// under the COLLECT watchdog at every rate. Device 2026-11-13, 4FSK 10 sym/s:
+// a 160-175B chunk is 76.5 s on the air, but the COLLECT watchdog is a fixed
+// 60 s, so the client force-decodes a partial frame at 60 s and no chunk is
+// ever received (transfer 1KF, 13 chunks, spray ~17 min, zero decoded).
+function _acnet4FskNormalFetchPayloadBudget(nonPayloadBytes){
   const sr = Math.max(1, (CFG && CFG.symbolRate) || 10);
   const targetMs = sr >= 70 ? 24000
        : sr >= 50 ? 28000
@@ -6472,6 +6540,15 @@ const decoder = {
           90000,
           _knownTwoFskLimitMs || _unknownTwoFskLimitMs
         ));
+        // [V2.3-38] 4FSK mirrors the 2FSK length-aware COLLECT limit. The
+        // intermediates above are modem-agnostic (_collectSymPerByte is 4 for
+        // 4FSK, 8 for 2FSK), so the same formula covers a 4FSK frame. Without
+        // this, the fixed 60 s watchdog force-decodes a 76.5 s 4FSK chunk
+        // before it completes (device 2026-11-13, transfer 1KF).
+        const _fourFskCollectLimitMs = Math.min(300000, Math.max(
+          90000,
+          _knownTwoFskLimitMs || _unknownTwoFskLimitMs
+        ));
         const _collectHead = (this._liveHeadPreview || '').replace(/[^\x20-\x7e]/g, '');
         // _relayReqCandidate: true only for short HTTP relay requests where we
         // want a tight fast-collect limit to avoid holding the relay busy on
@@ -6500,6 +6577,9 @@ const decoder = {
         if (CFG.mod === '2fsk') {
           _fastCollectLimitMs = Math.max(_fastCollectLimitMs, _twoFskCollectLimitMs);
         }
+        if (CFG.mod === '4fsk') {
+          _fastCollectLimitMs = Math.max(_fastCollectLimitMs, _fourFskCollectLimitMs);
+        }
         if (_relayReqCandidate && CFG.symbolRate >= 16) {
           if (CFG.mod === '2fsk') {
             // A normal 50-70B addressed GET is about 20-30s at 20 sym/s in
@@ -6516,7 +6596,7 @@ const decoder = {
           this.decode();
           break;
         }
-        const _hardCollectWatchdogMs = CFG.mod === '2fsk' ? _twoFskCollectLimitMs : 60000;
+        const _hardCollectWatchdogMs = CFG.mod === '2fsk' ? _twoFskCollectLimitMs : CFG.mod === '4fsk' ? _fourFskCollectLimitMs : 60000;
         if (_collectAgeMs > _hardCollectWatchdogMs) {
           addMsg('sys', `⏰ COLLECT watchdog: ${Math.round(_collectAgeMs/1000)}s elapsed (limit ${Math.round(_hardCollectWatchdogMs/1000)}s), force-decoding ${this.syms.length} syms`);
           this._collectStartedAt = 0;
@@ -10999,6 +11079,24 @@ blockquote{border-left:3px solid #99a;padding-left:12px;color:#555;margin-left:0
             _csBanner.innerHTML=`<span>⚠</span><span>CRC error — partial content · <button onclick="navTo('${escH(url)}')" style="margin-left:8px;background:#ff2255;color:#fff;border:none;padding:2px 8px;cursor:pointer;border-radius:2px;font-size:11px">↻ RETRY</button></span>`;
           }
         } else {
+          // [V2.3-35] Decode failed on a COMPLETE Fountain transfer — the
+          // payload arrived whole (no [MISSING] markers; those throw
+          // "Assembly incomplete" and belong to the stall path, not this
+          // one) but is corrupt mid-stream, and the exact bad byte cannot
+          // be recovered from the log. Self-heal: re-request the page ONCE
+          // (own counter, cap 1) so the relay fetches fresh, instead of
+          // only showing the error page with a manual RETRY button. A
+          // second decode failure falls through to the error page.
+          const _decWasFountain = (typeof window !== 'undefined' && !!window._lastAssembledWasFountain);
+          const _decIncomplete = /Assembly incomplete/i.test(String(decompressError || ''));
+          if (_decWasFountain && !_decIncomplete) {
+            const _decUrl = _chunkRecoveryUrl();
+            const _decNo = _consumeChunkDecodeRetry(_decUrl, 1);
+            if (_decNo && /^https?:\/\//i.test(_decUrl || '')) {
+              addMsg('sys', `✗ [V2.3-35] Decode failed — auto re-requesting page (${_decNo}/1)`);
+              if (_scheduleChunkRecovery('[V2.3-35] Decode failed', 0, null)) return;
+            }
+          }
           // Hex/encoded garbage — show clean error, never render noise
           _showCrcError('✗ [CS-FINISH] decompression failed, body is hex/garbage — showing error page');
           return;
@@ -13670,6 +13768,23 @@ function abortClientState() {
 function ensureClientStream(url) {
   if (!url) { addMsg('sys', '⚠ ensureClientStream: no URL — skip'); return; }
 
+  // V2.3-18 (clean restart) — THE WIPE FIX. After finishClientStream renders
+  // a page it clears _csUrl, so isCsActive() is false. Any packet that then
+  // arrives (SSTVIMG announce, late CHK:END, retry, or a spurious decode from
+  // SSTV audio) used to reach here and call resetClientRenderState(), which
+  // does renderedPage.innerHTML='' — wiping the rendered text and stranding
+  // the page on "Receiving page…". If this exact page is already rendered,
+  // do NOT reboot the stream. A fresh navigation is unaffected: navTo() calls
+  // resetClientRenderState() first, so no iframe exists when it boots.
+  try {
+    const _rp = document.getElementById('renderedPage');
+    const _fr = _rp ? _rp.querySelector('iframe[data-acnet-iframe]') : null;
+    if (_fr && _fr.getAttribute('data-acnet-url') === String(url || '')) {
+      addMsg('sys', '📡 [CS-KEEP] page already rendered for ' + String(url).slice(0,60) + ' — late packet, not rebooting stream');
+      return;
+    }
+  } catch (_) {}
+
   const wanted = String(url || '');
   if (LiveRX.isCsActive()) {
     const existing = String(LiveRX.getCsUrl() || '');
@@ -14492,6 +14607,10 @@ function onSig(rms,domHz){
 ═══════════════════════════════════════════════════════════════════════════*/
 function processRelayRequest(text, crcOk) {
   const t = text.trim();
+  // V2.3-3: X-SSTV advertisement — sticky: a GET without it never clears SSTV-ON; only SSTV-OFF clears it
+  try { if (/^X-SSTV:\s*robot36/mi.test(t)) window._relayClientSstvOk = true; } catch (_) {}
+  // V2.3-23: X-Fountain advertisement — sticky like X-SSTV (only FOUNTAIN-OFF clears it)
+  try { if (/^X-Fountain:\s*1/mi.test(t)) window._relayClientFountainOk = true; } catch (_) {}
 
   // ── Strip sender callsign (if present) ────────────────────────────────
   let cleanText = t.replace(/[^\x09\x0a\x0d\x20-\x7e]/g, '');
@@ -14730,7 +14849,8 @@ function processRelayRequest(text, crcOk) {
   // R2: DTMF uses the same renderable response format as the other browser transports,
   // so cached responses are wire/application compatible and may be replayed normally.
   const _cachedResp = getRelayCache(url);
-  if (_cachedResp) {
+  // V2.3-3: SSTV on at both ends => fresh fetch, so page images are re-sent
+  if (_cachedResp && !(window._acnetSstvImgOpt && window._relayClientSstvOk)) {
     addMsg('sys', `♻ Relay cache hit: ${parsedUrl.hostname} · replaying ${_cachedResp.respText.length}B`);
     bStat.textContent = `♻ Replaying cached ${parsedUrl.hostname}…`;
     (async () => {
@@ -14866,7 +14986,26 @@ function processRelayRequest(text, crcOk) {
       // STAGE 5: chunked transmit — send 100B at a time, wait for ACK between each
       relayStatus('📦', `Chunked TX ${respText.length}B…<br><small style="color:#556">Waiting for ACKs…</small>`, '#00ff88');
       addMsg('sys', `📡 Relay chunked TX starting (${respText.length}B)`);
+      // [V2.3-29] Retain this page BEFORE the spray so an early client
+      // IMAGES-REQ (sent right after the client assembles — possibly while
+      // the relay's Fountain repair loop is still waiting) can be answered.
+      // Reset the per-page sent flag for this new transfer.
+      if (/html/i.test(ct || '')) { window._relayLastPageForImages = { raw: raw, hostname: parsedUrl.hostname, url: url, at: Date.now() }; window._relayImagesSentFor = null; }
       const chunkOk = await (CFG.mod === 'ggwave' ? transmitChunkedGgwave : transmitChunked)(respText, parsedUrl.hostname, relayStatus);
+      // V2.3-3 STAGE 5.5: optional Robot 36 SSTV page images (complements the text page)
+      // [V2.3-29] Fountain transfers are CLIENT-DRIVEN: the relay does NOT
+      // auto-push images after a Fountain spray (the V2.3-28 bug — the spray
+      // returns fast and Robot36 played before the client had the page /
+      // armed its SSTV RX, so the announce was missed and no images loaded).
+      // The client sends IMAGES-REQ after assembling; the relay answers via
+      // _handleImagesReq. Non-Fountain keeps the proven auto-push.
+      if (chunkOk && /html/i.test(ct || '')) {
+        if (window._lastTxWasFountain) {
+          addMsg('sys', '📷 [V2.3-29] skipping auto-push after Fountain spray — waiting for client IMAGES-REQ');
+        } else {
+          try { await window.ACNET_sstvImg.sendPageImages(raw, parsedUrl.hostname, relayStatus, url); window._relayImagesSentFor = url; } catch (e) { addMsg('sys', '📷 SSTV images error: ' + String(e && e.message || e).slice(0, 100)); }
+        }
+      }
 
       // STAGE 6: no separate echo gate needed — each chunk's echoGate covers it
       bStat.textContent = `✓ Relayed ${r.status} ${parsedUrl.hostname}`;
@@ -14947,6 +15086,8 @@ const _chunkStore = {
   _lastChunkAt: 0,
   _allChunksAt: 0,
   _finalizeTimer: null,
+  _fountain: false, // V2.3-23 (ACNET_69): this transfer is a Fountain spray (data chunk salt 'F' seen)
+  _fountainNaks: 0, // V2.3-23 (ACNET_69): consolidated NAKL rounds sent for this transfer (cap 6)
 };
 function _clearChunkRecoveryTimer() {
   if (_chunkStore._recoveryTimer) {
@@ -14974,7 +15115,17 @@ function _omEndMarkerWaitMs(){
   const sr=Math.max(1,(CFG&&CFG.symbolRate)||10);
   if(CFG&&CFG.mod==='ggwave') return 4500;
   // Includes callsign + FSK framing + pre/post tone + Windows audio buffering.
-  return sr>=70?4200:sr>=50?5200:sr>=36?6500:sr>=30?7600:sr>=24?9000:sr>=20?10500:sr>=16?12500:15500;
+  const base=sr>=70?4200:sr>=50?5200:sr>=36?6500:sr>=30?7600:sr>=24?9000:sr>=20?10500:sr>=16?12500:15500;
+  // [V2.3-36] The wait must exceed the airtime of the relay's CHK:END frame
+  // on the current modem, or the client sends its final ACK while the relay
+  // is still transmitting CHK:END (half-duplex collision — device 2026-11-12,
+  // DTMF: 4200 ms wait vs 8.7 s CHK:END airtime, ACK lost). _fountainFrameAirMs
+  // returns 0 for CYRINX/GGwave, so their (working) values are unchanged.
+  try {
+    const endAir = (typeof _fountainFrameAirMs === 'function') ? _fountainFrameAirMs('CHK:END:XXX/999') : 0;
+    if (endAir > 0) return Math.max(base, endAir + 1000);
+  } catch (_) {}
+  return base;
 }
 function _omHoldClientTx(ms,reason){
   if(!clientMode) return 0;
@@ -15047,6 +15198,8 @@ function _omScheduleChunkFinalize(total,reason){
   _chunkStore._finalizeTimer=setSafeTimeout(()=>{
     _chunkStore._finalizeTimer=null;
     _omHoldClientTx(quiet,'post-transfer radio quiet');
+    // 🌊 Fountain: one consolidated repair decision instead of per-chunk ACKs. (V2.3-23, ACNET_69)
+    if (_chunkStore._fountain && _fountainClientFinalize(total)) return;
     _assembleChunks(total);
   },waitMs);
 }
@@ -15105,6 +15258,24 @@ function _consumeChunkAutoRetry(url, maxRetries=30) {
   _chunkAutoRetry.count++;
   _chunkAutoRetry.ts = now;
   return _chunkAutoRetry.count;
+}
+// [V2.3-35] Decode-failure re-request counter — separate from the stall
+// re-request cap (_chunkAutoRetry, 30). A complete Fountain transfer whose
+// payload fails to decompress (corrupt mid-stream, e.g. device 2026-11-12
+// R4C) is re-requested ONCE per URL; a second decode failure shows the
+// error page. Same 120 s reset window as the stall counter.
+let _chunkDecodeRetry = { url:'', count:0, ts:0 };
+function _consumeChunkDecodeRetry(url, maxRetries=1) {
+  url = (url || '').trim();
+  if (!url) return 0;
+  const now = Date.now();
+  if (!_chunkDecodeRetry.url || _chunkDecodeRetry.url !== url || (now - (_chunkDecodeRetry.ts || 0)) > 120000) {
+    _chunkDecodeRetry = { url, count: 0, ts: now };
+  }
+  if (_chunkDecodeRetry.count >= maxRetries) return 0;
+  _chunkDecodeRetry.count++;
+  _chunkDecodeRetry.ts = now;
+  return _chunkDecodeRetry.count;
 }
 function _chunkRecoveryUrl() {
   return ((_chunkStore.url || (pendingACNETcNav && pendingACNETcNav.url) || (addrBar ? addrBar.value : '') || '')).trim();
@@ -15203,7 +15374,7 @@ function _ackRepeatCount() {
 // to integrate energy, dramatically improving detection at low SNR and high baud rates.
 // The relay strips everything after the first line on receipt so existing matching works.
 function _padAck(msg) {
-  if (!/^\s*(ACK|NAK):/i.test(msg)) return msg;
+  if (!/^\s*(ACK|NAK|NAKL):/i.test(msg)) return msg; // V2.3-23 (ACNET_69): NAKL is a padded ACK-family frame too
   if (CFG.mod === 'ggwave' || CFG.mod === 'cyrinx' || CFG.mod === 'dtmf') {
     return msg; // built-in PHY FEC — no repeat padding needed
   }
@@ -15386,6 +15557,7 @@ async function handleChunkPacket(text, crcOk, _senderCs) {
       addMsg('sys', _csPrefix + `🏁 CHK:END/${endTotal} received before chunk data — waiting for late chunks / recovery`);
       _chunkStore.total = endTotal;
       _chunkStore.transferId = endTransferId;
+      _chunkStore._fountain = false; _chunkStore._fountainNaks = 0; // V2.3-23 (ACNET_69)
       _chunkStore.url = (pendingACNETcNav && pendingACNETcNav.url) || _chunkStore.url || (addrBar ? addrBar.value : '') || '';
       _chunkStore._endSeenAt = Date.now();
       _chunkStore._endTotal = endTotal;
@@ -15440,6 +15612,9 @@ async function handleChunkPacket(text, crcOk, _senderCs) {
   const seq   = parsed.seq;
   const total = parsed.total;
   const transferId = String(parsed.transferId || '').toUpperCase();
+  // 🌊 Fountain (V2.3-23, from ACNET_69): an 'F' salt marks a spray chunk — the client
+  // quiet-collects (no per-chunk ACKs); unsalted transfers stay legacy.
+  const _fountainSalt = String(parsed.diversitySalt || '').toUpperCase() === 'F';
 
   // Callsign-targeted client safety: accept legacy anonymous relay chunks, but
   // never mix an explicitly identified different relay into this transfer.
@@ -15467,6 +15642,10 @@ async function handleChunkPacket(text, crcOk, _senderCs) {
   const _dupChunkUrl = ((pendingACNETcNav && pendingACNETcNav.url) || _chunkStore.url || (addrBar ? addrBar.value : '') || '').trim();
   const _dupChunkRecent = _isRecentCompletedTransfer(total, _dupChunkUrl, transferId);
   if (_chunkStore.total === null && _dupChunkRecent) {
+    if (_fountainSalt) {
+      addMsg('sys', _csPrefix + `♻ Chunk ${seq} from already-completed fountain transfer — ignoring (no re-ACK)`);
+      return;
+    }
     addMsg('sys', _csPrefix + `♻ Chunk ${seq} from already-completed transfer (total=${total}) — re-ACKing silently`);
     await relaySleepCtx(_ackDelay());
     await _transmitAck(_padAck(_freshChunkAckFrame('ACK', transferId, Math.max(seq,total-1))));
@@ -15484,6 +15663,7 @@ async function handleChunkPacket(text, crcOk, _senderCs) {
     if (_chunkStore._assembleTimer) { clearTimeout(_chunkStore._assembleTimer); _chunkStore._assembleTimer = null; }
     _omClearChunkFinalizeTimer();
     _chunkStore.chunks = {}; _chunkStore.total = null; _chunkStore.senderCs = ''; _chunkStore.transferId = '';
+    _chunkStore._fountain = false; _chunkStore._fountainNaks = 0; // V2.3-23 (ACNET_69) reset Fountain state on transfer change
     _chunkStore._endSeenAt = 0; _chunkStore._endTotal = null;
     _chunkStore._firstChunkAt = 0; _chunkStore._lastChunkAt = 0;
     _chunkRxActive = false;
@@ -15505,6 +15685,8 @@ async function handleChunkPacket(text, crcOk, _senderCs) {
     _chunkStore._firstChunkAt = Date.now();
     _chunkStore._lastChunkAt = Date.now();
     _chunkRxActive = true;   // ← protect LiveRX from being aborted during ACK TX
+    _chunkStore._fountain = _fountainSalt;   // ← 🌊 bulk-spray mode: collect quietly, no per-chunk ACKs (ACNET_69)
+    _chunkStore._fountainNaks = 0;
     _ggwRxCounter = 0;       // ← reset ggwave RX counter for new transfer window search
     // Show progress pane
     showRendered();
@@ -15519,7 +15701,20 @@ async function handleChunkPacket(text, crcOk, _senderCs) {
       </div>`;
   }
 
+  // If any chunk in this transfer carried the 'F' salt, the whole transfer is a
+  // fountain spray — collect on even if the opening chunk was missed. (ACNET_69)
+  if (_fountainSalt) _chunkStore._fountain = true;
+
   if (crcOk !== true) {
+    if (_chunkStore._fountain) {
+      // 🌊 Fountain: no per-chunk NAK — the consolidated NAKL after END covers it. (ACNET_69)
+      addMsg('sys', _csPrefix + `✗ Chunk ${seq}/${total-1} CRC FAIL — fountain mode, will be covered by consolidated NAK`);
+      _noteClientDecodeIssue(`Chunk ${seq+1}/${total} failed CRC/decode — queued for consolidated repair`, 'bad');
+      decoder.txMuteUntil = Math.min(decoder.txMuteUntil, Date.now() + CHK_ACK_ECHO_MS);
+      decoder._postDecodeGateUntil = Math.min(decoder._postDecodeGateUntil || 0, Date.now() + CHK_ACK_ECHO_MS);
+      decoder.sp = decoder.wp; decoder.state = 'SCAN'; decoder.scanHist = 0; decoder.lockPos = -1; decoder._consecPreamble = 0; decoder._guardEndTime = 0;
+      return;
+    }
     // CRC fail — send NAK so relay retransmits this chunk
     addMsg('sys', _csPrefix + `✗ Chunk ${seq}/${total-1} CRC FAIL — waiting ${_ackDelay()}ms then NAK:${seq}`);
     _noteClientDecodeIssue(`Chunk ${seq+1}/${total} failed CRC/decode — requesting retransmission`, 'bad');
@@ -15535,6 +15730,14 @@ async function handleChunkPacket(text, crcOk, _senderCs) {
 
   // CRC OK — check for duplicate (relay retransmitted an already-ACKed chunk)
   if (_chunkStore.chunks[seq] !== undefined) {
+    if (_chunkStore._fountain) {
+      // 🌊 Fountain: duplicates need no answer — just reopen the decoder. (ACNET_69)
+      addMsg('sys', _csPrefix + `♻ Chunk ${seq} duplicate (fountain) — ignoring`);
+      decoder.txMuteUntil = Math.min(decoder.txMuteUntil, Date.now() + CHK_ACK_ECHO_MS);
+      decoder._postDecodeGateUntil = Math.min(decoder._postDecodeGateUntil || 0, Date.now() + CHK_ACK_ECHO_MS);
+      decoder.sp = decoder.wp; decoder.state = 'SCAN'; decoder.scanHist = 0; decoder.lockPos = -1; decoder._consecPreamble = 0; decoder._guardEndTime = 0;
+      return;
+    }
     const cum = _chunkHighestContiguous(total);
     addMsg('sys', _csPrefix + `♻ Chunk ${seq} duplicate — waiting ${_ackDelay()}ms then cumulative ${cum>=0?'ACK:'+cum:'NAK:0'}`);
     await relaySleepCtx(_ackDelay());
@@ -15551,6 +15754,24 @@ async function handleChunkPacket(text, crcOk, _senderCs) {
   // Store and ACK
   _chunkStore.chunks[seq] = data;
   _chunkStore._lastChunkAt = Date.now();
+  if (_chunkStore._fountain) {
+    // 🌊 Fountain: store quietly — no per-chunk ACK, no ACK delay. (ACNET_69)
+    const gotF = Object.keys(_chunkStore.chunks).length;
+    const pctF = Math.round(gotF / total * 100);
+    addMsg('sys', _csPrefix + `✓ Chunk ${seq}/${total-1} OK · fountain ${gotF}/${total} (no ACK)`);
+    decoder.txMuteUntil = Math.min(decoder.txMuteUntil, Date.now() + CHK_ACK_ECHO_MS);
+    decoder._postDecodeGateUntil = Math.min(decoder._postDecodeGateUntil || 0, Date.now() + CHK_ACK_ECHO_MS);
+    decoder.sp = decoder.wp; decoder.state = 'SCAN'; decoder.scanHist = 0; decoder.lockPos = -1; decoder._consecPreamble = 0; decoder._guardEndTime = 0;
+    const fillF = document.getElementById('chunkBarFill');
+    const infoF = document.getElementById('chunkInfo');
+    if (fillF) fillF.style.width = pctF + '%';
+    if (infoF) infoF.textContent = `Chunk ${gotF} / ${total} · ${pctF}%${gotF===total?' — assembling…':''}`;
+    if (gotF === total) {
+      _chunkStore._allChunksAt = Date.now();
+      _omScheduleChunkFinalize(total,'All '+total+' data chunks received');
+    }
+    return;
+  }
   const cumAck = _chunkHighestContiguous(total);
   addMsg('sys', _csPrefix + `✓ Chunk ${seq}/${total-1} OK · cumulative=${cumAck} — waiting ${_ackDelay()}ms then ${cumAck>=0?'ACK:'+cumAck:'NAK:0'}`);
   _noteClientDecodeIssue(`Receiving page… chunk ${seq+1}/${total} decoded OK`, 'ok');
@@ -15695,8 +15916,11 @@ function _assembleChunks(total) {
       }
 
       const retryUrl = (_chunkStore.url || addrBar.value || '').trim();
+      const _wasFountain = !!_chunkStore._fountain; // [V2.3-29] stash before the reset (see main path)
+      const _transferId = _chunkStore.transferId || ''; // [V2.3-32] stash before the reset — per-transfer IMAGES-REQ dedup key
       _chunkStore.chunks = {};
       _chunkStore.total = null;
+      _chunkStore._fountain = false; _chunkStore._fountainNaks = 0; // V2.3-23 (ACNET_69)
       _chunkStore._endSeenAt = 0;
       _chunkStore._endTotal = null;
       _chunkStore._firstChunkAt = 0;
@@ -15710,7 +15934,7 @@ function _assembleChunks(total) {
         if (OM.pending) omSetStatus('receiving Open.Mail chunks — waiting for retry');
       } else if (assembled.replace(/\[MISSING:\d+\]/g, '').length > 20) {
         const enc = _ENC.encode(assembled);
-        processClientResponse(assembled, false, enc);
+        processClientResponse(assembled, false, enc, undefined, _wasFountain, _transferId);
       } else {
         _showChunkRecoveryPane('📦 Transfer incomplete', `${stillMissing.length} of ${t} chunks were still missing.${retryUrl && /^https?:\/\//.test(retryUrl) ? ' Retry from the address bar if needed.' : ''}`);
       }
@@ -15741,9 +15965,12 @@ function _assembleChunks(total) {
 
   // Reset store only after reserving the client/relay turnaround window.
   _omHoldClientTx(_omPostEndQuietMs(),'assembled response turnaround');
+  const _wasFountain = !!_chunkStore._fountain; // [V2.3-29] stash before the reset — passed to processClientResponse so the hold path knows to send IMAGES-REQ
+  const _transferId = _chunkStore.transferId || ''; // [V2.3-32] stash before the reset — per-transfer IMAGES-REQ dedup key
   _chunkStore.chunks = {};
   _chunkStore.total = null;
   _chunkStore.transferId = '';
+  _chunkStore._fountain = false; _chunkStore._fountainNaks = 0; // V2.3-23 (ACNET_69) reset Fountain state after assembly
   _chunkStore._allChunksAt = 0;
   _chunkStore._endSeenAt = 0;
   _chunkStore._endTotal = null;
@@ -15755,15 +15982,125 @@ function _assembleChunks(total) {
   }
 
   const enc = _ENC.encode(assembled);
-  processClientResponse(assembled, true, enc, assembledUrl);
+  processClientResponse(assembled, true, enc, assembledUrl, _wasFountain, _transferId);
 }
 
 
 /*═══════════════════════════════════════════════════════════════════════════
    CLIENT RESPONSE HANDLER (PATCH 3)
 ═══════════════════════════════════════════════════════════════════════════*/
-async function processClientResponse(cleanText, crcOk, bytes, forcedUrl) {
+// V2.3-18 (clean restart): IMAGE-FIRST held-page render. When the SSTV IMG
+// option is on, processClientResponse holds the page text instead of rendering
+// it, and the text is rendered here — after the image flow completes — so the
+// image loader cannot wipe it. Called from the image-RX cleanup (all images
+// received or timeout), from the SSTVIMG:0 (no images) handler, and from the
+// hold safety timeout. It rescues any gallery the image flow already built in
+// the host (finishClientStream wipes renderedPage), renders the held text,
+// then merges the decoded images into the fresh iframe gallery (or re-appends
+// the saved gallery below the text when there is no iframe).
+async function _acnetRenderHeldPage() {
+  try {
+    const _h = window._acnetHeldPage;
+    if (!_h || !_h.text) return false;
+    window._acnetHeldPage = null;
+    try { if (window._acnetHeldPageTimer) { clearTimeout(window._acnetHeldPageTimer); window._acnetHeldPageTimer = null; } } catch (_) {}
+    try { if (window._acnetImagesReqRetryTimer) { clearTimeout(window._acnetImagesReqRetryTimer); window._acnetImagesReqRetryTimer = null; } } catch (_) {} // [V2.3-34] held page rendered — no more IMAGES-REQ retries
+    let _savedGal = null;
+    try {
+      const _rp0 = document.getElementById('renderedPage');
+      _savedGal = _rp0 ? _rp0.querySelector('#sstvImgGallery') : null;
+      if (_savedGal) _savedGal.remove();
+    } catch (_) {}
+    addMsg('sys', '🖼 [V2.3-18] Images done — rendering held page text now');
+    try {
+      const _lx = (typeof LiveRX !== 'undefined' && LiveRX && LiveRX.finishClientStream) ? LiveRX : window._acnetLiveRX;
+      if (_lx && typeof _lx.finishClientStream === 'function') { await _lx.finishClientStream(String(_h.text), true); }
+    } catch (_e) { addMsg('sys', '⚠ [V2.3-18] held-page render threw: ' + String((_e && _e.message) || _e).slice(0, 100)); }
+    // V2.3-22: wait for the iframe gallery to exist before merging. finishClientStream
+    // sets iframe.srcdoc (async load), so the gallery may not be there yet when we
+    // merge — if we merge too early we fall back to re-appending the host gallery
+    // and get TWO "Page images" headers (iframe "waiting" placeholder + host gallery
+    // with the decoded image). Poll up to 2 s for the iframe gallery, then merge.
+    try {
+      const _rpW = document.getElementById('renderedPage');
+      const _frW = _rpW ? _rpW.querySelector('iframe[data-acnet-iframe]') : null;
+      if (_frW) {
+        const _t0 = Date.now();
+        while (Date.now() - _t0 < 2000) {
+          try {
+            const _d = _frW.contentDocument || (_frW.contentWindow && _frW.contentWindow.document);
+            if (_d && _d.getElementById('sstvImgGallery')) break;
+          } catch (_) {}
+          await new Promise(function (r) { setTimeout(r, 100); });
+        }
+      }
+    } catch (_) {}
+    try {
+      if (_savedGal) {
+        const _rp = document.getElementById('renderedPage');
+        const _fr = _rp ? _rp.querySelector('iframe[data-acnet-iframe]') : null;
+        const _idoc = _fr ? (_fr.contentDocument || (_fr.contentWindow && _fr.contentWindow.document)) : null;
+        const _igal = _idoc ? _idoc.getElementById('sstvImgGallery') : null;
+        const _igrid = _igal ? _igal.querySelector('[data-gal]') : null;
+        const _sgrid = _savedGal.querySelector('[data-gal]');
+        const _imgs = _sgrid ? Array.from(_sgrid.querySelectorAll('img')) : [];
+        if (_igrid && _imgs.length) {
+          _imgs.forEach(function(_im) { try { _igrid.appendChild(_im); } catch (_) {} });
+          const _lab = _igal.querySelector('span');
+          if (_lab) _lab.textContent = 'via Robot 36 SSTV (' + _imgs.length + '/' + _imgs.length + ') — at the bottom of the page';
+        } else if (_rp) {
+          _rp.appendChild(_savedGal);
+        }
+      }
+    } catch (_) {}
+    return true;
+  } catch (_) { return false; }
+}
+
+async function processClientResponse(cleanText, crcOk, bytes, forcedUrl, wasFountain, transferId) {
   console.log('[processClientResponse]', cleanText.length, 'B, crcOk=', crcOk, 'csActive=', LiveRX.isCsActive());
+  // [V2.3-29] Whether this response arrived via a Fountain spray — passed by
+  // _assembleChunks (5th arg); the FSK-buffer paths do not pass it, so it is
+  // false there. finishClientStream (hold path) reads it to decide whether
+  // to send IMAGES-REQ (Fountain transfers are client-driven).
+  window._lastAssembledWasFountain = !!wasFountain;
+  // [V2.3-32] Transfer id of the just-assembled transfer (6th arg, from
+  // _assembleChunks; the FSK-buffer paths do not pass it, so it is '' there
+  // and the hold path falls back to the URL alone). The hold path dedups
+  // IMAGES-REQ on transferId + '|' + URL, not on the URL forever.
+  window._lastAssembledTransferId = String(transferId || '').toUpperCase();
+
+  // V2.3-18: SSTV control frames are not pages — intercept them BEFORE any
+  // stream boot, so a control packet routed here (e.g. via chunk assembly)
+  // can never wipe a rendered page through ensureClientStream. Mirrors the
+  // onRxPacket intercept. SSTVIMG:0 means "this page has no images" — render
+  // any held text now instead of waiting out the hold safety timeout.
+  try {
+    const _sstvCtl = String(cleanText || '').trim();
+    const _sstvAnn = _sstvCtl.match(/^SSTVIMG:(\d{1,2})$/i);
+    if (_sstvAnn && crcOk !== false) {
+      // [V2.3-34] The SSTVIMG announce means the relay got our IMAGES-REQ — stop retrying it.
+      try { window._acnetImagesReqAnnounced = true; if (window._acnetImagesReqRetryTimer) { clearTimeout(window._acnetImagesReqRetryTimer); window._acnetImagesReqRetryTimer = null; } } catch (_) {}
+      const _rawN = parseInt(_sstvAnn[1], 10) || 0;
+      if (typeof clientMode !== 'undefined' && clientMode) {
+        if (_rawN === 0) {
+          addMsg('sys', '📷 SSTV page images: none for this page — rendering held text');
+          try { if (typeof _acnetRenderHeldPage === 'function') _acnetRenderHeldPage(); } catch (_) {}
+        } else if (window._acnetSstvImgOpt && window.ACNET_sstvImg) {
+          addMsg('sys', '📷 SSTV page images announced: ' + _rawN + ' — auto-receiving…');
+          window.ACNET_sstvImg.autoRx(Math.min(10, Math.max(1, _rawN)));
+        } else {
+          addMsg('sys', '📷 SSTV page images announced: ' + _rawN + ' — ignored (📷 SSTV IMG is off)');
+        }
+      }
+      return;
+    }
+    if (/^SSTV-ON$/i.test(_sstvCtl) && crcOk !== false) { window._relayClientSstvOk = true; addMsg('sys', '📷 SSTV-ON beacon received — client wants Robot 36 images'); return; }
+    if (/^SSTV-OFF$/i.test(_sstvCtl) && crcOk !== false) { window._relayClientSstvOk = false; addMsg('sys', '📷 SSTV-OFF beacon received — client declined images'); return; }
+    if (/^FOUNTAIN-ON$/i.test(_sstvCtl) && crcOk !== false) { window._relayClientFountainOk = true; addMsg('sys', '⛲ FOUNTAIN-ON beacon received — client wants spray + consolidated NAKL'); return; }
+    if (/^FOUNTAIN-OFF$/i.test(_sstvCtl) && crcOk !== false) { window._relayClientFountainOk = false; addMsg('sys', '⛲ FOUNTAIN-OFF beacon received — client declined spray'); return; }
+    if (/^IMAGES-REQ$/i.test(_sstvCtl) && crcOk !== false) { try { if (window.ACNET_sstvImg && window.ACNET_sstvImg.handleImagesReq) window.ACNET_sstvImg.handleImagesReq(); } catch (_) {} return; } // [V2.3-29] client-driven image request (Fountain)
+  } catch (_) {}
 
 
   // FIX17: public.mail client-login response intercept after CHK assembly.
@@ -15905,6 +16242,10 @@ async function processClientResponse(cleanText, crcOk, bytes, forcedUrl) {
       if (tgtCs) {
         req = req.replace(/^Host:/m, tgtCs + ':');
       }
+      // V2.3-3: advertise Robot 36 SSTV page-image capability (bilateral opt-in)
+      try { if (window._acnetSstvImgOpt) req = req.replace(/\n\n$/, '\nX-SSTV: robot36\n\n'); } catch (_) {}
+      // V2.3-23: advertise Fountain spray + consolidated NAKL capability (bilateral opt-in)
+      try { if (window._acnetFountainOpt) req = req.replace(/\n\n$/, '\nX-Fountain: 1\n\n'); } catch (_) {}
       const bpsEff = _effectivePayloadBps();
       const relayPipelineSec2 = ((CFG.relaySettleMs || 3000) + 2000 + 3000) / 1000;
       const estRxSec2 = ((_relayBodyCap() + 80) * 8 / bpsEff);
@@ -15952,6 +16293,95 @@ async function processClientResponse(cleanText, crcOk, bytes, forcedUrl) {
   if (_navSt) _navSt.style.display = 'none';
   // Delegate final render to LiveRX which has been streaming all along.
   // finishClientStream handles both CRC-ok and CRC-fail visuals.
+  // V2.3-18: IMAGE-FIRST. When the SSTV IMG option is on, hold the page text
+  // and load the Robot36 images FIRST — the text renders only after the image
+  // flow completes (see _acnetRenderHeldPage: called from the image-RX
+  // cleanup, from SSTVIMG:0, and from the 30 s safety timeout below), so the
+  // image loader cannot wipe it. Option off (or non-HTTP) renders immediately
+  // as in V2.3-3, and the ensureClientStream guard still protects it.
+  if (typeof clientMode !== 'undefined' && clientMode && window._acnetSstvImgOpt && /^https?:\/\//i.test(String(url || '')) && cleanText && String(cleanText).trim() && !window._acnetHeldPage) {
+    window._acnetHeldPage = { text: String(cleanText), url: String(url), at: Date.now() };
+    addMsg('sys', '🖼 [V2.3-18] Image-first: holding page text, loading Robot36 images first…');
+    // [V2.3-29] Fountain transfers are client-driven: the relay does NOT
+    // auto-push images after a Fountain spray (the V2.3-28 bug — Robot36
+    // played before this client had the page / armed its SSTV RX, so the
+    // announce was missed and no images loaded). Now that this client HAS
+    // the page, ask the relay for the images; the relay replies with
+    // SSTVIMG + Robot36. Once per transfer (dedupe so a re-assembly does not
+    // re-request). Non-Fountain keeps the auto-push, so no request is sent.
+    // [V2.3-32] The dedup key is transferId + '|' + URL, NOT the URL alone:
+    // keying by URL forever broke the second load of the same page (the
+    // client never sent IMAGES-REQ, sat at "Loading images first...", and
+    // the relay sat at "waiting for client IMAGES-REQ"). A new load gets a
+    // new transferId, so it requests again; a re-assembly of the same
+    // transfer has the same key, so it does not re-request.
+    var _irqKey = String(window._lastAssembledTransferId || '') + '|' + String(url);
+    if (window._lastAssembledWasFountain && window._acnetImagesReqFor !== _irqKey) {
+      window._acnetImagesReqFor = _irqKey;
+      addMsg('sys', '📷 [V2.3-29] requesting page images (IMAGES-REQ)…');
+      try { if (typeof transmit === 'function') { var _irqP = transmit('IMAGES-REQ', false); if (_irqP && _irqP.catch) _irqP.catch(function(){}); } } catch (_) {}
+      // [V2.3-30] Arm the SSTV receiver NOW, on the IMAGES-REQ send — do not
+      // wait for the SSTVIMG announce. The announce is a single frame and can
+      // be lost over the air (V2.3-29 device failure: the relay sent SSTVIMG:1
+      // + Robot36, the client never logged the announce, RX never armed, and
+      // 37 s of Robot36 played into a client that was not listening). Arming
+      // here means the Robot36 VIS header is caught even if the announce is
+      // lost; when the announce does arrive, autoRx refines the expected
+      // count instead of starting a second receiver.
+      try {
+        if (window._acnetSstvImgOpt && window.ACNET_sstvImg && typeof window.ACNET_sstvImg.autoRx === 'function') {
+          addMsg('sys', '📷 [V2.3-30] SSTV RX armed on IMAGES-REQ (listening for Robot36 — announce not required)');
+          var _armP = window.ACNET_sstvImg.autoRx(10);
+          if (_armP && _armP.catch) _armP.catch(function(){});
+        }
+      } catch (_) {}
+      // [V2.3-34] IMAGES-REQ retry: the request is a single 10B frame and can
+      // be lost (device failure 2026-11-12: client sent IMAGES-REQ once while
+      // the relay was still TXing its repair spray, relay never logged
+      // "IMAGES-REQ received", client waited out the 90 s hold text-only).
+      // Re-send up to 3 times, at the modem-scaled interval from
+      // _fountainImagesReqRetryMs(), until the SSTVIMG announce arrives
+      // (flag set in both SSTVIMG intercepts). [V2.3-37] The interval covers
+      // the relay's fetch + SSTVIMG announce airtime too — the old interval
+      // fired the retry while the announce was still on the air. The relay
+      // dedupes a repeat IMAGES-REQ after images were sent, so a late retry
+      // is harmless.
+      try {
+        if (window._acnetImagesReqRetryTimer) { clearTimeout(window._acnetImagesReqRetryTimer); window._acnetImagesReqRetryTimer = null; }
+        window._acnetImagesReqAnnounced = false;
+        window._acnetImagesReqRetries = 0;
+        var _irqKeyRetry = _irqKey;
+        var _irqRetryFn = function() {
+          window._acnetImagesReqRetryTimer = null;
+          try {
+            if (window._acnetImagesReqAnnounced) return; // announce received — images coming
+            if (!window._acnetHeldPage) return; // held page already rendered
+            if (window._acnetImagesReqFor !== _irqKeyRetry) return; // a newer page took over
+            if (window._acnetImagesReqRetries >= 3) { addMsg('sys', '📷 [V2.3-34] IMAGES-REQ retries exhausted (3) — waiting out the hold for images'); return; }
+            window._acnetImagesReqRetries++;
+            addMsg('sys', '📷 [V2.3-34] IMAGES-REQ unanswered — retry ' + window._acnetImagesReqRetries + '/3…');
+            try { if (typeof transmit === 'function') { var _irqR = transmit('IMAGES-REQ', false); if (_irqR && _irqR.catch) _irqR.catch(function(){}); } } catch (_) {}
+            window._acnetImagesReqRetryTimer = setSafeTimeout(_irqRetryFn, _fountainImagesReqRetryMs());
+          } catch (_) {}
+        };
+        window._acnetImagesReqRetryTimer = setSafeTimeout(_irqRetryFn, _fountainImagesReqRetryMs());
+      } catch (_) {}
+    }
+    try { if (nav && nav.timeoutId) { clearTimeout(nav.timeoutId); nav.timeoutId = null; } } catch (_) {}
+    try { showRendered(); } catch (_) {}
+    try {
+      const _rp = document.getElementById('renderedPage');
+      if (_rp) { _rp.innerHTML = '<div style="padding:24px;font-family:sans-serif;color:#333"><h3 style="margin:0 0 8px">Loading images first…</h3><p style="margin:0;color:#666">The page text will appear after the Robot36 image arrives.</p></div>'; }
+    } catch (_) {}
+    try {
+      if (window._acnetHeldPageTimer) clearTimeout(window._acnetHeldPageTimer);
+      window._acnetHeldPageTimer = setTimeout(function() {
+        try { if (typeof _acnetRenderHeldPage === 'function') _acnetRenderHeldPage(); } catch (_) {}
+      }, 90000);
+    } catch (_) {}
+    try { resetDecoderLongRunState(); } catch (_) {}
+    return;
+  }
   let _finalHandledByLiveRx = false;
   try {
     _finalHandledByLiveRx = (await LiveRX.finishClientStream(cleanText, crcOk)) === true;
@@ -16046,6 +16476,36 @@ async function onRxPacket(text, crcOk, bytes) {
     _senderCs = stripped.cs;
     text = stripped.text;
   }
+  // ── V2.3-3: 📷 SSTV control frames ────────────────────────────────────
+  // SSTVIMG:<n> (relay → client) and SSTV-ON/OFF (client → relay) are control
+  // frames, not chat or pages: intercept them before any other routing.
+  try {
+    const _sstvCtl = String(text || '').trim();
+    const _sstvAnn = _sstvCtl.match(/^SSTVIMG:(\d{1,2})$/i);
+    if (_sstvAnn && crcOk !== false) {
+      // [V2.3-34] The SSTVIMG announce means the relay got our IMAGES-REQ — stop retrying it.
+      try { window._acnetImagesReqAnnounced = true; if (window._acnetImagesReqRetryTimer) { clearTimeout(window._acnetImagesReqRetryTimer); window._acnetImagesReqRetryTimer = null; } } catch (_) {}
+      const _rawN = parseInt(_sstvAnn[1], 10) || 0;
+      // V2.3-18: SSTVIMG:0 means the relay found no images for this page —
+      // render any held text now instead of waiting out the hold timeout.
+      if (_rawN === 0) {
+        addMsg('sys', '📷 SSTV page images: none for this page — rendering held text');
+        try { if (typeof _acnetRenderHeldPage === 'function') _acnetRenderHeldPage(); } catch (_) {}
+        return;
+      }
+      const _n = Math.min(10, Math.max(1, _rawN));
+      if (typeof clientMode !== 'undefined' && clientMode) {
+        if (window._acnetSstvImgOpt && window.ACNET_sstvImg) { addMsg('sys', '📷 SSTV page images announced: ' + _n + ' — auto-receiving…'); window.ACNET_sstvImg.autoRx(_n); }
+        else addMsg('sys', '📷 SSTV page images announced: ' + _n + ' — ignored (📷 SSTV IMG is off)');
+      }
+      return;
+    }
+    if (/^SSTV-ON$/i.test(_sstvCtl) && crcOk !== false) { window._relayClientSstvOk = true; addMsg('sys', '📷 SSTV-ON beacon received — client wants Robot 36 images'); return; }
+    if (/^SSTV-OFF$/i.test(_sstvCtl) && crcOk !== false) { window._relayClientSstvOk = false; addMsg('sys', '📷 SSTV-OFF beacon received — client declined images'); return; }
+    if (/^FOUNTAIN-ON$/i.test(_sstvCtl) && crcOk !== false) { window._relayClientFountainOk = true; addMsg('sys', '⛲ FOUNTAIN-ON beacon received — client wants spray + consolidated NAKL'); return; }
+    if (/^FOUNTAIN-OFF$/i.test(_sstvCtl) && crcOk !== false) { window._relayClientFountainOk = false; addMsg('sys', '⛲ FOUNTAIN-OFF beacon received — client declined spray'); return; }
+    if (/^IMAGES-REQ$/i.test(_sstvCtl) && crcOk !== false) { try { if (window.ACNET_sstvImg && window.ACNET_sstvImg.handleImagesReq) window.ACNET_sstvImg.handleImagesReq(); } catch (_) {} return; } // [V2.3-29] client-driven image request (Fountain)
+  } catch (_) {}
   // ── Open.Mail fragment ACK/NAK — max-reliability stop-and-confirm ───────
   // OMFACK1/OMFNAK1 are intentionally tiny one-frame control replies.  They
   // bypass the normal CHK response pipeline so account-create fragments can be
@@ -16270,12 +16730,27 @@ async function onRxPacket(text, crcOk, bytes) {
           if (hostM) _hostLine = 'Host: ' + hostM[1];
         }
         // ── Rebuild the request ─────────────────────────────────────────────
+        // [V2.3-39] Preserve the X-SSTV / X-Fountain advertisement headers:
+        // the FSK decode trimEnds the trailing blank line, so _bodySepMatch
+        // finds no separator and this rebuild runs — and it used to drop both
+        // headers, so processRelayRequest never saw X-Fountain: 1 and the
+        // Fountain spray never engaged on 4FSK (the FOUNTAIN-ON beacon was
+        // also missed at startup: the relay was TXing its own beacon while
+        // the client beaconed). Carry the two known advertisement lines over
+        // so the bilateral opt-in survives the rebuild. A client without
+        // Fountain sends no X-Fountain line, so per-chunk is preserved.
+        const _advLines = [];
+        try {
+          if (/^X-SSTV:\s*robot36\s*$/mi.test(text)) _advLines.push('X-SSTV: robot36');
+          if (/^X-Fountain:\s*1\s*$/mi.test(text)) _advLines.push('X-Fountain: 1');
+        } catch (_) {}
         if (reqM) {
           const ver = 'HTTP/1.1';
+          const _advSuffix = _advLines.length ? '\r\n' + _advLines.join('\r\n') : '';
           if (_hostLine) {
-            text = reqM[1].toUpperCase() + ' ' + reqM[2] + ' ' + ver + '\r\n' + _hostLine + '\r\n\r\n';
+            text = reqM[1].toUpperCase() + ' ' + reqM[2] + ' ' + ver + '\r\n' + _hostLine + _advSuffix + '\r\n\r\n';
           } else {
-            text = reqM[1].toUpperCase() + ' ' + reqM[2] + ' ' + ver + '\r\n\r\n';
+            text = reqM[1].toUpperCase() + ' ' + reqM[2] + ' ' + ver + _advSuffix + '\r\n\r\n';
           }
         } else {
           text = text.replace(/[^\x20-\x7e\r\n]/g, '').trimEnd();
@@ -16335,6 +16810,50 @@ async function onRxPacket(text, crcOk, bytes) {
   if (relayActive) {
     const trimmedForAck = text.trim();
     const firstLineAck = trimmedForAck.replace(/\r/g, '').split('\n')[0].trim();
+    // 🌊 Fountain NAKL (V2.3-23, ACNET_69): consolidated repair list NAKL:<seq,seq,…>
+    // (or NAKL:<ID>:<seq,seq,…>). Must precede the single-seq ACK/NAK parse below,
+    // whose (ACK|NAK) would not match NAKL — but the legacy probe would swallow a
+    // NAKL's first seq as a single NAK. Queue it for the repair phase to drain
+    // via _popFountainReply().
+    const naklProbe = firstLineAck.match(/^(NAKL):(?:([A-Z0-9]{3}):)?([\d,\s]{1,96})/i) ||
+                      trimmedForAck.slice(0, 110).match(/(NAKL):(?:([A-Z0-9]{3}):)?([\d,\s]{1,96})/i);
+    if (naklProbe) {
+      const naklTransferId = String(naklProbe[2] || '').toUpperCase();
+      const naklList = String(naklProbe[3] || '').split(/[\s,]+/).map(x => parseInt(x, 10))
+        .filter(n => Number.isInteger(n) && n >= 0 && n <= 9999).slice(0, 64);
+      const activeTransferIdN = String(_relayAwaitingTransferId || _relayCurrentTransferId || '').toUpperCase();
+      if (activeTransferIdN && naklTransferId !== activeTransferIdN) {
+        addMsg('sys', `🔇 NAKL:${naklTransferId || 'legacy'} ignored — active transfer is ${activeTransferIdN}`);
+      } else if (!naklList.length) {
+        addMsg('sys', `🔇 NAKL with no parseable seqs — dropping as noise`);
+      } else {
+        const nowN = Date.now();
+        if (!onRxPacket._recentAcks) onRxPacket._recentAcks = new Map();
+        for (const [k, time] of onRxPacket._recentAcks) { if (nowN - time > 10000) onRxPacket._recentAcks.delete(k); }
+        const dedupKeyN = `NAKL:${naklTransferId}:${naklList.join(',')}`;
+        if (!onRxPacket._recentAcks.has(dedupKeyN)) {
+          onRxPacket._recentAcks.set(dedupKeyN, nowN);
+          _chunkAckBuf.push({ type: 'NAKL', seq: -1, list: naklList, transferId: naklTransferId, ts: nowN });
+          addMsg('sys', `📨 Relay queued NAKL:${naklTransferId || 'legacy'} [${naklList.join(',')}] for fountain repair`);
+          // [V2.3-35] Late NAKL: the repair loop already returned and the
+          // relay is idle (no active transfer) — if this NAKL is for the
+          // last completed Fountain transfer, answer it with one late
+          // re-spray instead of letting it sit queued and undrained.
+          // (While a repair loop IS running, _relayAwaitingTransferId is
+          // set and _popFountainReply drains the queue — this must not
+          // fire then; _relayCurrentTransferId is set for the whole
+          // spray + repair, so the idle check covers that too.)
+          try {
+            if (!_relayAwaitingTransferId && !_relayCurrentTransferId && _fountainLastCompleted &&
+                naklTransferId && String(naklTransferId).toUpperCase() === String(_fountainLastCompleted.transferId || '').toUpperCase() &&
+                _fountainLastCompleted.lateRepairs < _FOUNTAIN_LATE_REPAIR_MAX && !_fountainLastCompleted.inFlight) {
+              _fountainLateRepair(naklList.slice()).catch(() => {});
+            }
+          } catch (_) {}
+        }
+      }
+      return;
+    }
     const taggedAckProbe = firstLineAck.match(/^(ACK|NAK):([A-Z0-9]{3}):(\d{1,4})(?::([A-Z0-9]))?\b/i) ||
                            trimmedForAck.slice(0, 36).match(/(ACK|NAK):([A-Z0-9]{3}):(\d{1,4})(?::([A-Z0-9]))?\b/i);
     const legacyAckProbe = !taggedAckProbe && (firstLineAck.match(/^(ACK|NAK):(\d{1,4})\b/i) ||
@@ -17122,11 +17641,16 @@ async function _tryDecompress(bytes) {
   // Try deflate-raw first (what we compress with).
   // NOTE: browser 'deflate' DecompressionStream expects a zlib wrapper (RFC 1950),
   // NOT raw deflate — it will always fail on our data. Use deflate-raw only.
+  // [V2.3-35] The write/close promises MUST have a rejection handler: on corrupt
+  // input they reject ("invalid distance too far back" / "incorrect header
+  // check") and, un-awaited, surface as unhandled-rejection pageerrors even
+  // though the readable-side await below is caught. Attaching .catch() keeps
+  // the failure observable only via the logged decompress path.
   for (const codec of ['deflate-raw', 'gzip']) {
     try {
       const ds = new DecompressionStream(codec);
       const w = ds.writable.getWriter();
-      w.write(bytes); w.close();
+      w.write(bytes).catch(()=>{}); w.close().catch(()=>{});
       const result = _DEC.decode(await new Response(ds.readable).arrayBuffer());
       if (result.length > 0) return result;
     } catch(_) {}
@@ -17135,7 +17659,7 @@ async function _tryDecompress(bytes) {
   try {
     const ds = new DecompressionStream('deflate');
     const w = ds.writable.getWriter();
-    w.write(bytes); w.close();
+    w.write(bytes).catch(()=>{}); w.close().catch(()=>{});
     const result = _DEC.decode(await new Response(ds.readable).arrayBuffer());
     if (result.length > 0) return result;
   } catch(_) {}
@@ -17216,33 +17740,62 @@ async function decompressFromB64(input) {
       bin = hexToBin(data);
     } else if (isZ64) {
       // Z64: base64-encoded deflate
+      // Guard: [MISSING:N] placeholders from timeout fallback corrupt binary
+      // (same as the Z4B branch — without this the brackets get stripped by the
+      // base64 clean-up below and "MISSING3" is left inside the payload, so
+      // decompression fails with no clean message). [V2.3-25]
+      const _missingN = (data.match(/\[MISSING:\d+\]/g) || []).length;
+      if (_missingN > 0) {
+        throw new Error('Assembly incomplete: ' + _missingN + ' chunk(s) missing');
+      }
       data = data.replace(/[^A-Za-z0-9+\/=\-_]/g, '').replace(/-/g, '+').replace(/_/g, '/');
+      // [V2.3-26] Strip ALL '=' then re-pad: the browser's atob() throws on '=' in the
+      // middle (a corrupted char or chunk-boundary artifact), but valid base64 only ever
+      // has '=' as end padding, so stripping + re-padding is identical for clean input
+      // and tolerant of a stray '='. Without this, a big page dies with
+      // "String contains an invalid character" instead of decompressing.
+      data = data.replace(/=/g, '');
       while (data.length % 4) data += '=';
       bin = Uint8Array.from(atob(data), c => c.charCodeAt(0));
     }
-    // Try decompressing with pako — Z4B and Z64 use deflate-raw, so use inflateRaw
+    // Try decompressing with pako — Z4B and Z64 use deflate-raw, so use inflateRaw.
+    // [V2.3-27] If pako fails, fall through to the browser's DecompressionStream
+    // instead of throwing straight to the outer catch: the browser decoder can
+    // succeed where pako fails (and vice versa). Previously a pako failure on a
+    // big page went straight to truncation recovery with an unhelpful
+    // "Clean decompress failed: undefined" (pako can throw a value with no
+    // .message), and the browser API was never tried.
     if (typeof pako !== 'undefined') {
-      let inflated;
+      // [V2.3-35] Capture the inflateRaw error too — it was swallowed by
+      // catch(_){} and only the fallback inflate error was logged, so a
+      // corrupt deflate stream showed only "incorrect header check" and the
+      // real raw-deflate failure was invisible (device 2026-11-12: R4C).
+      let _rawErrMsg = null;
       try {
-        // Primary: raw deflate (what CompressionStream('deflate-raw') produces)
-        inflated = pako.inflateRaw(bin);
-      } catch(_) {
-        // Fallback: zlib-wrapped deflate (legacy relay behaviour)
-        inflated = pako.inflate(bin);
-      }
-      const result = _DEC.decode(inflated);
-      addMsg('sys', `✓ Decompressed ${bin.length}B → ${result.length}B using pako`);
-      return result;
-    } else {
-      // Fallback to browser decompression
-      const result = await _tryDecompress(bin);
-      if (result) {
-        addMsg('sys', `✓ Decompressed ${bin.length}B → ${result.length}B using browser API`);
+        let inflated;
+        try {
+          // Primary: raw deflate (what CompressionStream('deflate-raw') produces)
+          inflated = pako.inflateRaw(bin);
+        } catch(_e0) {
+          _rawErrMsg = (_e0 && _e0.message) ? _e0.message : String(_e0);
+          // Fallback: zlib-wrapped deflate (legacy relay behaviour)
+          inflated = pako.inflate(bin);
+        }
+        const result = _DEC.decode(inflated);
+        addMsg('sys', `✓ Decompressed ${bin.length}B → ${result.length}B using pako`);
         return result;
+      } catch(_pakoErr) {
+        addMsg('sys', `⚠ pako inflateRaw failed (${_rawErrMsg === null ? 'n/a' : _rawErrMsg}); inflate failed (${(_pakoErr && _pakoErr.message) ? _pakoErr.message : String(_pakoErr)}) — ${bin.length}B, trying browser API`);
       }
     }
+    // Fallback to browser decompression (also used when pako is absent or failed)
+    const _browserResult = await _tryDecompress(bin);
+    if (_browserResult) {
+      addMsg('sys', `✓ Decompressed ${bin.length}B → ${_browserResult.length}B using browser API`);
+      return _browserResult;
+    }
   } catch (e) {
-    addMsg('sys', `⚠ Clean decompress failed: ${e.message} - attempting truncation recovery`);
+    addMsg('sys', `⚠ Clean decompress failed: ${(e && e.message) ? e.message : String(e)} - attempting truncation recovery`);
     // Try truncation recovery for partially received deflate stream
     if (bin && bin.length > 10) {
       for (let cut = 1; cut <= 20; cut++) {
@@ -17304,7 +17857,11 @@ function hexToBin(hex) {
 // Z4B recovery function implementing the 5 strategies
 function _z4bRecover(rawData, isHex = true) {
   // For Z64 (base64), convert to hex equivalent for uniform handling
-  let hexStr = isHex ? rawData : [...Uint8Array.from(atob(rawData), c => c.charCodeAt(0))]
+  // [V2.3-26] Clean first (same as the Z64 branch): atob() throws on a stray '=' in the
+  // middle, and rawData here is not guaranteed clean.
+  let _recB64 = isHex ? rawData : String(rawData || '').replace(/[^A-Za-z0-9+\/=\-_]/g, '').replace(/-/g, '+').replace(/_/g, '/').replace(/=/g, '');
+  while (!isHex && (_recB64.length % 4)) _recB64 += '=';
+  let hexStr = isHex ? rawData : [...Uint8Array.from(atob(_recB64), c => c.charCodeAt(0))]
     .map(b => b.toString(16).padStart(2, '0')).join('');
 
   const strategies = [];
@@ -18105,6 +18662,47 @@ function _interChunkGapMs() {
        : 950) + compatPad;
 }
 
+// [V2.3-39] Fountain spray gap for slow modems: the receiver needs silence
+// to reset/re-acquire each frame's preamble between sprayed chunks. The
+// per-chunk flow gives it ~9.6 s (ACK wait + 2750 ms settle) and the client
+// takes ~2 s after a chunk before it ACKs; the spray has no ACK wait, so a
+// 2000 ms floor covers the echo decay + decoder reset + clean preamble
+// window. CYRINX/GGwave keep _interChunkGapMs() exactly (their gap is
+// unchanged). Used by _fountainSprayTransfer (and inherited by the repair
+// loop + late repair via gapMs).
+function _fountainSprayGapMs() {
+  if (CFG && (CFG.mod === 'cyrinx' || CFG.mod === 'ggwave')) return _interChunkGapMs();
+  return Math.max(_interChunkGapMs(), 2000);
+}
+
+// [V2.3-40] Silence gap BEFORE a Fountain repair re-spray. The client sends
+// each NAKL twice on CYRINX (R66 ACK diversity in _transmitAck: the same
+// frame on complementary interleavers, copy 2 starting ~2.15 s after copy 1).
+// The relay usually decodes the second copy (decoder re-acquisition after a
+// long spray) — but when it decodes the FIRST copy and re-sprays immediately,
+// the client's second copy TX overlaps the re-spray, and the half-duplex
+// client (deaf while TXing) misses the repair chunk. Device 2026-11-14,
+// transfer G1Z: late repair 1 TXed chunk 68 at 19:00:27.252 while the client
+// TXed its second NAKL copy at 19:00:27.994; late repair 2 did the same at
+// 19:00:36.146 / 19:00:36.892. The in-window repair loop has the same risk
+// (0TJ worked only because the relay happened to decode the second copy, so
+// its re-spray started after the client's TX ended). Wait, after hearing a
+// NAKL, until the duplicate has finished and the client's post-TX mute has
+// lifted, before TXing the repair. CYRINX/GGwave (_fountainFrameAirMs returns
+// 0): fixed 3000 ms — from the relay's decode of copy 1, copy 2 ends ~1.9 s
+// later and the ~1 s post-TX mute lifts ~2.9 s after decode. Slow modems
+// (no duplicate, single NAKL TX): the NAKL airtime + 2000 ms margin, so any
+// in-flight NAKL TX is certainly finished and the mute has lifted.
+function _fountainRepairSilenceMs() {
+  try {
+    if (typeof _fountainFrameAirMs === 'function') {
+      const naklAir = _fountainFrameAirMs('NAKL:XXX:1,2,3');
+      if (naklAir > 0) return Math.max(2000, naklAir + 2000);
+    }
+  } catch (_) {}
+  return 3000;
+}
+
 // Extra settle time after a client ACK before the relay launches the next chunk.
 // At 25/s the first chunk has no preceding client ACK and usually lands cleanly,
 // but subsequent chunks can arrive while the client is still finishing its ACK
@@ -18242,8 +18840,18 @@ try {
 
 async function transmitChunked(respText, hostname, relayStatusFn) {
   const _txHostLower = String(hostname||'').toLowerCase();
-  const transferId = (CFG && CFG.mod === 'cyrinx') ? _newChunkTransferId() : '';
+  // ── 🌊 Fountain mode (V2.3-23, from ACNET_69) ──────────────────────────
+  // Spray + consolidated NAKL, ONLY when the Fountain toggle is on at the relay
+  // AND the client advertised it (bilateral, like SSTV images), and only for
+  // normal page fetches (Open.Mail/PublicMail keep the proven per-chunk ACK
+  // cadence, as in ACNET_69 where _wideNormalFetchChunks excludes them).
+  // When either end is off, this is false and the legacy path below runs.
+  const _fountainTx = !!window._acnetFountainOpt && !!window._relayClientFountainOk &&
+    _txHostLower !== 'openmail' && !/public\.?mail|publicmail/.test(_txHostLower) && !/^PMR1\s/.test(String(respText||''));
+  window._lastTxWasFountain = !!_fountainTx; // [V2.3-29] STAGE 5.5 / direct-nav read this to skip the image auto-push after a Fountain spray
+  const transferId = (CFG && (CFG.mod === 'cyrinx' || _fountainTx)) ? _newChunkTransferId() : ''; // ACNET_69: transferId also when Fountain is on
   _relayCurrentTransferId = transferId;
+  _fountainLastCompleted = null; // [V2.3-35] a new transfer starts — no late repair for the old one
   try {
   const _isOmRelayTx = _txHostLower === 'openmail';
   const _isPublicMailRelayTx = /public\.?mail|publicmail/.test(_txHostLower) || /^PMR1\s/.test(String(respText||''));
@@ -18309,11 +18917,17 @@ async function transmitChunked(respText, hostname, relayStatusFn) {
     // 20–30 sym/s. HAM Mode and mail/control protocols still use the safer
     // adaptive/airtime-limited path below.
     if (_wideNormalFetchChunks) {
-      // 4FSK keeps the established 160-175B web payload. 2FSK uses an
-      // airtime-balanced payload so one lost chunk costs tens of seconds,
-      // not a 79-160 second full retransmission.
+      // 2FSK and 4FSK use an airtime-balanced payload so one lost chunk
+      // costs tens of seconds, not a 79-160 second full retransmission.
+      // (V2.3-38: 4FSK joins 2FSK here — a 160-175B 4FSK chunk is 76.5 s
+      // on the air at 10 sym/s, past the 60 s COLLECT watchdog, so no chunk
+      // was ever decoded. This path is shared by the Fountain spray and the
+      // per-chunk ACK flow, so both are fixed by this one branch.)
       if (CFG && CFG.mod === '2fsk') {
         return _acnet2FskNormalFetchPayloadBudget(nonPayload);
+      }
+      if (CFG && CFG.mod === '4fsk') {
+        return _acnet4FskNormalFetchPayloadBudget(nonPayload);
       }
       const wanted = Math.max(ACNET_NORMAL_FETCH_CHUNK_MIN_BYTES, Math.min(ACNET_NORMAL_FETCH_CHUNK_MAX_BYTES, _adaptiveChunkSize()));
       return Math.max(ACNET_NORMAL_FETCH_CHUNK_MIN_BYTES, Math.min(ACNET_NORMAL_FETCH_CHUNK_MAX_BYTES, wanted));
@@ -18354,6 +18968,13 @@ async function transmitChunked(respText, hostname, relayStatusFn) {
   const _computedWireBytes = dataSize + CHK_HEADER_OVERHEAD + _acnetByteLen(_acnetCurrentCallsignPrefix()) + ACNET_FSK_FRAME_OVERHEAD_BYTES;
   const maxWireBytes = _wideNormalFetchChunks ? _computedWireBytes : Math.min(ACNET_AIR_HARD_BYTES, _computedWireBytes);
   addMsg('sys', `📦 Chunked TX${transferId?` [${transferId}]`:''}: ${respText.length}B → ${total} chunks · max ${dataSize}B data / ${maxWireBytes}B on-air ${CFG&&CFG.mod==='cyrinx'?'SHORT-R2 transport':(_wideNormalFetchChunks ? 'normal-fetch' : 'cap')}, est ≤${_acnetEstimatedTxMsFromBytes(maxWireBytes)}ms burst, ACK window=${waitMs}ms`);
+
+  // 🌊 Fountain path: spray everything back-to-back, then repair via
+  // consolidated NAKL — no per-chunk ACK wait (Interacousta-style). (V2.3-23, ACNET_69)
+  if (_fountainTx) {
+    addMsg('sys', `🌊 Fountain TX [${transferId}]: spraying ${total} chunks with no per-chunk ACK wait`);
+    return await _fountainSprayTransfer(chunks, total, transferId, dataSize, relayStatusFn, hostname);
+  }
 
   for (let seq = 0; seq < total; seq++) {
     if (_isOmRelayTx) omTransferProgressUpdate({seq, total, attempt:0, timeoutCount:0});
@@ -18708,11 +19329,524 @@ async function transmitChunked(respText, hostname, relayStatusFn) {
 }
 
 /*═══════════════════════════════════════════════════════════════════════════
+ 🌊 FOUNTAIN TRANSFER — Interacousta-style bulk chunk delivery (V2.3-23, decoupled in V2.3-28: the repair loop no longer gates the image send — one short final-reply wait, then images)
+ Adapted VERBATIM from the user-shared ACNET_69.html reference (SHA
+ 0e35402c1c0c00ab9d44563a3f5700a17c2025cd06d41d13901a7dda9c19effd).
+ In ACNET_69 this runs for every plain page fetch; in V2.3-23 it is gated by
+ the Fountain toggle + bilateral advertisement (see _fountainTx in
+ transmitChunked) and is off by default. Log markers are ACNET_69's 🌊 style.
+═══════════════════════════════════════════════════════════════════════════*/
+const _FOUNTAIN_SALT = 'F';
+const _FOUNTAIN_NAKL_MAX = 12;     // seqs per consolidated NAK (Interacousta caps at 12)
+const _FOUNTAIN_REPAIR_ROUNDS = 6; // consolidated repair rounds before giving up
+const _FOUNTAIN_REPAIR_ROUNDS_MAX = 4; // [V2.3-31] relay repair rounds: re-spray while NAKLs keep arriving, then stop
+const _FOUNTAIN_SECOND_TX_MS = 4000; // [V2.3-33] second-TX decode margin: the relay misses the client's first NAKL TX of each round (decoder re-acquisition after a long spray) and only decodes the second one, ~2.15 s later — see _fountainFinalReplyWindowMs
+
+// [V2.3-35] Late-NAKL repair: the last completed Fountain transfer, so a
+// NAKL decoded AFTER the repair loop returned (device 2026-11-12: E2G [370],
+// first decode ~16 s after CHK:END, ~6 s past the 10 s round-1 window) can
+// still be answered while the relay is idle waiting for IMAGES-REQ. Set in
+// _fountainSprayTransfer after the repair loop returns; cleared at the start
+// of transmitChunked so a stale entry can never fire once a new transfer
+// begins. Only the LAST completed Fountain transfer qualifies.
+let _fountainLastCompleted = null; // { transferId, total, chunks, txChunk, txEnd, gapMs, relayStatusFn, hostname, lateRepairs, inFlight }
+const _FOUNTAIN_LATE_REPAIR_MAX = 4; // [V2.3-40] max late re-sprays per completed transfer (was 2 — device 2026-11-14 G1Z: both re-sprays collided with the client's duplicate NAKL TX, then the cap stopped the relay while the client kept NAKLing; the silence gap is the primary fix, 4 is the safety net so a NAKL arriving after the old cap still triggers a re-spray)
+
+// Client → relay consolidated repair request: NAKL:<seq,seq,…> or NAKL:<ID>:<seq,seq,…>
+function _fountainNaklFrame(transferId, list) {
+  const id = String(transferId || '').toUpperCase();
+  const body = (list || []).map(n => String(Math.max(0, parseInt(n, 10) || 0))).join(',');
+  return id ? `NAKL:${id}:${body}` : `NAKL:${body}`;
+}
+
+// [V2.3-36] Modem-aware frame airtime: how long a frame carrying `text`
+// stays on the air on the CURRENT modem, in ms. The Fountain timing helpers
+// below were derived from CFG.symbolRate and assumed sub-second frames — true
+// for CYRINX (its ACK is ~0.3 s) and false for the slow modems (DTMF: a
+// CHK:END frame is 8.7 s, a single ACK or IMAGES-REQ is 7.4 s; TTY at 45 baud
+// is ~11 s a frame; 4FSK at 10 sym/s is ~12 s a frame). The caller passes the
+// RAW frame text; the helper applies _padAck itself so the ACK-family repeat
+// padding (TTY/4FSK/2FSK) is counted. CYRINX/GGwave return 0 so every
+// modem-aware floor/cap below leaves their (working) values exactly unchanged.
+// Do NOT use this to change the symbolRate — the decoder still uses it.
+// [V2.3-36] How long a frame carrying `text` stays on the air, in ms.
+function _fountainFrameAirMs(text) {
+  let t = String(text || '');
+  try { if (typeof _padAck === 'function') t = _padAck(t); } catch (_) {}
+  const tLen = _ENC.encode(t).length;
+  if (CFG && CFG.mod === 'dtmf') return _dtmfEstimateDurationMs(tLen);
+  if (CFG && _isTTYMode(CFG.mod)) {
+    try {
+      const baud = _ttyBaudForMode(CFG.mod);
+      const wireBytes = _ttyBuildProtectedFrame(_ENC.encode(t)).length;
+      const syncBytes = _ttyTxSyncBytes(baud).length;
+      const preBits = Math.max(TTY_PREAMBLE_BITS, Math.ceil(baud * 0.36));
+      const tailBits = Math.max(TTY_TAIL_BITS, Math.ceil(baud * 0.12));
+      return Math.ceil((preBits + (syncBytes + wireBytes + 1) * 11 + tailBits) / baud * 1000);
+    } catch (_) { return 0; }
+  }
+  if (CFG && (CFG.mod === 'cyrinx' || CFG.mod === 'ggwave')) return 0;
+  try {
+    const bpsEff = Math.max(1, _effectivePayloadBps());
+    const prePstMs = (typeof PRE_MS !== 'undefined' ? PRE_MS : 750) + (typeof POST_MS !== 'undefined' ? POST_MS : 900);
+    return Math.ceil((tLen + 12) * 8 / bpsEff * 1000) + prePstMs;
+  } catch (_) { return 0; }
+}
+
+// [V2.3-36] IMAGES-REQ retry interval: must exceed the airtime of the final
+// ACK (sent just before the request) plus the IMAGES-REQ frame itself, or the
+// retry fires while the first request is still on the air (device 2026-11-12,
+// DTMF: the 8000 ms timer fired 0.5 s after the first IMAGES-REQ TX started).
+// Returns 8000 for CYRINX/GGwave (their airtimes are ~0, so the interval is
+// unchanged).
+// [V2.3-37] IMAGES-REQ retry interval: must cover the whole round trip the
+// retry is waiting for — the final ACK airtime + the IMAGES-REQ airtime +
+// the relay's image fetch + the SSTVIMG announce airtime — or the retry
+// fires while the announce is still on the air and preempts the very reply
+// it waits for (device 2026-11-13, TTY300: retry #1 TX overlapped the
+// SSTVIMG:1 announce by 1.48 s so the client never decoded it, and retry #2
+// covered the Robot36 VIS). The interval is measured from initiation, the
+// same moment the ACK TX starts, so it must exceed ACK + IRQ + fetch +
+// announce + margin (500 ms fetch + 2000 ms safety). _fountainFrameAirMs
+// returns 0 for CYRINX/GGwave, so their interval stays exactly 8000 ms.
+// [V2.3-38] The interval must ALSO cover the fixed 8000 ms pre-SSTV gap in
+// _sstvImgSendPageImages plus the Robot36 VIS airtime, or the retry still
+// fires during the Robot36 start when the announce is missed for another
+// reason (device 2026-11-13, DTMF: the announce was never decoded — the
+// client's TX mute covered its start — so retry #1 fired at T0+25.1 s and
+// its TX covered the Robot36 start at T0+30.3 s including the VIS; the image
+// decoded only via mid-stream sync, with a garbled top). With the gap + VIS
+// covered, the retry fires only after the VIS has had time to arrive and
+// cancel it via the V2.3-37 onMode safety net. The 8000 below is the fixed
+// pre-SSTV gap in _sstvImgSendPageImages (must match); the 2000 is the VIS
+// + calibration allowance. CYRINX/GGwave stay exactly 8000 ms (the gate
+// below returns early when all airtimes are 0).
+function _fountainImagesReqRetryMs() {
+  try {
+    if (typeof _fountainFrameAirMs !== 'function') return 8000;
+    const ackAir = _fountainFrameAirMs('ACK:XXX:999');
+    const irqAir = _fountainFrameAirMs('IMAGES-REQ');
+    const annAir = _fountainFrameAirMs('SSTVIMG:10');
+    if (ackAir > 0 || irqAir > 0 || annAir > 0) return Math.max(8000, ackAir + irqAir + annAir + 8000 + 2000 + 2500);
+  } catch (_) {}
+  return 8000;
+}
+
+// How long the relay listens for the client's repair reply after each spray/END.
+function _fountainRepairWindowMs() {
+  const sr = Math.max(1, (CFG && CFG.symbolRate) || 10);
+  const quiet = _omPostEndQuietMs();
+  // Worst-case NAKL airtime: padded repeats of "NAKL:" + 12 × "9999,"
+  const listChars = 5 + _FOUNTAIN_NAKL_MAX * 5;
+  const reps = _ackRepeatCount();
+  const wireBytes = reps * listChars + Math.max(0, reps - 1) + 12;
+  const bpsEff = Math.max(1, _effectivePayloadBps());
+  const naklAirMs = Math.ceil(wireBytes * 8 / bpsEff * 1000);
+  return Math.ceil(quiet + naklAirMs + 1300 + 5000);
+}
+
+// [V2.3-28] DECOUPLED final-reply window: the relay waits for the client's
+// NAKL/final ACK for ONE short window only, then returns so sendPageImages
+// runs. The old repair loop waited up to 6 rounds x the full window above
+// (~8-9 s each, ~50-60 s total) when the reply was missed, gating the image
+// send (the V2.3-24 "Loading images first..." stall). This window covers the
+// client's post-END quiet + NAKL airtime + a decode margin, capped at 10 s so
+// the delay before images stays ~10 s at most when the reply is truly missing.
+// [V2.3-33] Second-TX decode margin: the relay misses the client's FIRST
+// NAKL transmission of each round (decoder re-acquisition after a long spray)
+// and only decodes the SECOND one, ~2.15 s later — device 2026-11-12,
+// Wikipedia 157 chunks: NAKL:WYV [3,92] was queued 7.9 s after CHK:END, ~2 s
+// AFTER the old 6 s window had closed, so the repair loop had already
+// returned and the queued NAKL was never acted on. The old formula
+// (quiet + airtime + 1500, capped 6000) assumed prompt decode and its cap
+// was binding (quiet alone is 4200 ms at this rate, so the uncapped value
+// was already ~6189 ms) — merely raising the cap to 10000 would only have
+// given 6189 ms, NOT enough. The formula now also covers the second-TX +
+// decode delay, so round 1 catches a NAKL decoded ~8 s after CHK:END.
+function _fountainFinalReplyWindowMs() {
+  const quiet = _omPostEndQuietMs();
+  const listChars = 5 + _FOUNTAIN_NAKL_MAX * 5;
+  const reps = _ackRepeatCount();
+  const wireBytes = reps * listChars + Math.max(0, reps - 1) + 12;
+  const bpsEff = Math.max(1, _effectivePayloadBps());
+  const naklAirMs = Math.ceil(wireBytes * 8 / bpsEff * 1000);
+  // [V2.3-36] The 10000 ms cap assumed a sub-second reply. On slow modems the
+  // client's ACK/NAKL alone takes seconds (DTMF: 7.4 s for a single ACK, up to
+  // ~25 s for a 12-chunk NAKL), so the cap expired before the reply finished
+  // transmitting. Scale the cap with the real reply airtime (a short 3-chunk
+  // NAKL); a longer NAKL is caught by the V2.3-35 late-NAKL handler instead.
+  // _fountainFrameAirMs returns 0 for CYRINX/GGwave, so their cap stays 10000.
+  let cap = 10000;
+  try {
+    const shortNaklAir = (typeof _fountainFrameAirMs === 'function') ? _fountainFrameAirMs('NAKL:XXX:1,2,3') : 0;
+    if (shortNaklAir > 0) cap = Math.max(10000, shortNaklAir + quiet + _FOUNTAIN_SECOND_TX_MS + 2000);
+  } catch (_) {}
+  return Math.min(cap, Math.ceil(quiet + naklAirMs + 1500 + _FOUNTAIN_SECOND_TX_MS));
+}
+
+// Drain the relay ACK buffer for one fountain transfer and return the most
+// useful reply: a consolidated NAKL beats a final cumulative ACK beats a
+// single NAK. Stale mid-spray cumulative ACKs from legacy clients are dropped.
+function _popFountainReply(transferId, total) {
+  const tid = String(transferId || '').toUpperCase();
+  const now = Date.now();
+  let nakl = null, finalAck = null, nak = null;
+  const rest = [];
+  for (const a of _chunkAckBuf) {
+    if (!a || now - a.ts >= 30000) continue;
+    if (String(a.transferId || '').toUpperCase() !== tid) { rest.push(a); continue; }
+    if (!nakl && a.type === 'NAKL' && Array.isArray(a.list) && a.list.length) { nakl = a; continue; }
+    if (!finalAck && a.type === 'ACK' && Number.isInteger(a.seq) && a.seq >= total - 1) { finalAck = a; continue; }
+    if (!nak && a.type === 'NAK' && Number.isInteger(a.seq) && a.seq >= 0 && a.seq < total) { nak = a; continue; }
+    if (a.type === 'ACK' && Number.isInteger(a.seq) && a.seq < total - 1) continue;
+    rest.push(a);
+  }
+  _chunkAckBuf = rest;
+  return nakl || finalAck || nak || null;
+}
+
+// Relay side: spray all chunks back-to-back, send END, then run consolidated
+// NAKL repair rounds until the client confirms or the rounds are exhausted.
+async function _fountainSprayTransfer(chunks, total, transferId, dataSize, relayStatusFn, hostname) {
+  const gapMs = _fountainSprayGapMs(); // [V2.3-39] slow-modem spray silence (2000 ms floor); CYRINX/GGwave unchanged
+  // TTY half-duplex: one clean turn before the first protected preamble,
+  // mirroring the legacy R11 first-anchor (seq === 0 only).
+  if (_ttyUsesProtectedFrames(CFG.mod) && relayActive) {
+    await _ttyPrimeFirstRelayResponse();
+    addMsg('sys', `↔ TTY first-anchor turn · ${TTY_FIRST_PACKET_RELAY_TURN_MS}ms before fountain spray`);
+    await relaySleepCtx(TTY_FIRST_PACKET_RELAY_TURN_MS);
+  }
+  // Per-modem TX primitives — ggwave reuses the repair loop with its own.
+  const txChunk = (s) => transmit(_chunkDataHeader(transferId, s, total, _FOUNTAIN_SALT) + chunks[s], false);
+  const txEnd = () => transmit(_chunkEndFrame(transferId, total), false);
+  // ── Pass 1: spray every chunk back-to-back ──────────────────────────
+  for (let seq = 0; seq < total; seq++) {
+    if (onRxPacket && onRxPacket._relayAbortTransfer) { addMsg('sys', '✗ Fountain transfer aborted'); return false; }
+    if (omRelayTransferAbortRequested(hostname)) return false;
+    relayStatusFn('🌊', `Fountain ${seq + 1}/${total}…`, '#00cc66');
+    onRxPacket._lastRelayTxAt = Date.now();
+    await txChunk(seq);
+    if (seq + 1 < total) await relaySleepCtx(gapMs);
+  }
+  // ── CHK:END ─────────────────────────────────────────────────────────
+  await relaySleepCtx(Math.max(500, gapMs));
+  await txEnd();
+  addMsg('sys', `🏁 ${_chunkEndFrame(transferId, total)} sent (fountain spray of ${total} chunks complete)`);
+  relayStatusFn('🏁', `Fountain spray done · awaiting repair reply…`, '#00cc66');
+  const _sprayOk = await _fountainRepairLoop(chunks, total, transferId, gapMs, relayStatusFn, hostname, txChunk, txEnd);
+  // [V2.3-35] Remember this Fountain transfer for the late-NAKL handler:
+  // the client may still be NAKLing a missing chunk for ~60 s after the
+  // repair loop returned (its NAKL rounds are ~10.2 s apart and the relay
+  // decodes the first one late after a long spray). The relay is idle now
+  // (waiting for IMAGES-REQ), so a late NAKL can still be answered.
+  _fountainLastCompleted = { transferId, total, chunks, txChunk, txEnd, gapMs, relayStatusFn, hostname, lateRepairs: 0, inFlight: false };
+  return _sprayOk;
+}
+
+// [V2.3-35] Late-NAKL repair: re-spray the chunks a NAKL lists for the
+// just-finished Fountain transfer, when the NAKL arrives AFTER the repair
+// loop returned (relay idle, waiting for IMAGES-REQ). Called from the NAKL
+// intake in onRxPacket. Cap: _FOUNTAIN_LATE_REPAIR_MAX late re-sprays per
+// transfer; a new transfer (transmitChunked start clears
+// _fountainLastCompleted) or a repair already in flight blocks it. The
+// re-spray is the listed chunks + END, exactly like a repair-loop round —
+// the client's next NAKL round (or its final ACK) then completes the page.
+async function _fountainLateRepair(list) {
+  const rec = _fountainLastCompleted;
+  if (!rec || rec.inFlight || rec.lateRepairs >= _FOUNTAIN_LATE_REPAIR_MAX) return false;
+  const missing = [...new Set((list || []).map(n => parseInt(n, 10)).filter(n => Number.isInteger(n) && n >= 0 && n < rec.total))].slice(0, 64);
+  if (!missing.length) return false;
+  rec.inFlight = true;
+  rec.lateRepairs++;
+  addMsg('sys', `🌊 [V2.3-35] Late NAKL repair — re-spraying [${missing.join(',')}] for ${rec.transferId} (late repair ${rec.lateRepairs}/${_FOUNTAIN_LATE_REPAIR_MAX})`);
+  try {
+    // [V2.3-40] Repair silence: wait for the client's duplicate NAKL TX to
+    // finish + its post-TX mute to lift before TXing, or the re-spray
+    // collides with the duplicate and the half-duplex client misses it.
+    const _silenceMs = _fountainRepairSilenceMs();
+    addMsg('sys', `⏸ [V2.3-40] Late repair silence ${_silenceMs}ms before re-spray (client duplicate NAKL may still be on the air)`);
+    await relaySleepCtx(_silenceMs);
+    for (const s of missing) {
+      if (!_fountainLastCompleted || _fountainLastCompleted !== rec) return false; // a new transfer started — stop
+      if (_relayCurrentTransferId) return false; // a new transfer started — stop
+      if (onRxPacket && onRxPacket._relayAbortTransfer) return false;
+      if (omRelayTransferAbortRequested(rec.hostname)) return false;
+      await rec.txChunk(s);
+      await relaySleepCtx(rec.gapMs);
+    }
+    await rec.txEnd();
+    // Clear the consumed NAKL's intake dedup entry so the client's next
+    // round (same missing list) is accepted instead of dropped as a dup.
+    try {
+      if (onRxPacket && onRxPacket._recentAcks) {
+        onRxPacket._recentAcks.delete('NAKL:' + String(rec.transferId || '').toUpperCase() + ':' + missing.join(','));
+      }
+    } catch (_) {}
+    addMsg('sys', `🌊 [V2.3-35] Late NAKL repair spray done for ${rec.transferId}`);
+    return true;
+  } finally {
+    rec.inFlight = false;
+  }
+}
+
+// Shared repair phase: the client answers the spray with ONE consolidated
+// NAKL listing every missing seq (or one final cumulative ACK when whole).
+// txChunk(seq) / txEnd() are the modem's TX primitives.
+// [V2.3-28] DECOUPLED repair phase: ONE bounded wait for the client's final
+// reply, then at most ONE repair spray, then return so sendPageImages runs.
+// The old loop ran up to 6 rounds, each waiting the full repair window
+// (~8-9 s), so a missed final reply delayed images by ~50-60 s (the V2.3-24
+// "Loading images first..." stall). Now the total delay before images is one
+// short window (a few seconds) plus, if a NAKL arrives, one quick repair
+// spray. If the reply is missed, the relay proceeds to images and the client
+// falls back to its normal re-request path for any missing chunks. The repair
+// is NOT run in the background concurrently with SSTV audio (the re-spray
+// and the SSTV image audio would contend on the audio output).
+async function _fountainRepairLoop(chunks, total, transferId, gapMs, relayStatusFn, hostname, txChunk, txEnd) {
+  // [V2.3-31] Multi-round Fountain repair: the relay re-sprays while NAKLs
+  // keep arriving, up to _FOUNTAIN_REPAIR_ROUNDS_MAX rounds. V2.3-28 did one
+  // bounded wait + at most one repair spray, then returned — if that first
+  // NAKL was missed (relay echo mute after CHK:END) or the single repair
+  // spray was lost over the air, the relay had already moved on while the
+  // client kept sending NAKLs for ~61 s and nobody answered them (device
+  // failure 2026-11-11: chunk 20, 6 NAKL rounds, no re-spray). Now a lost
+  // repair spray is recovered by the client's next NAKL round.
+  // Two windows: round 1 waits the short bounded window
+  // (_fountainFinalReplyWindowMs(), capped 10000 ms — [V2.3-33] was 6000 ms;
+  // a NAKL decoded ~8 s after CHK:END, via the client's second NAKL TX, must
+  // still be caught) — a missing final reply still cannot stall images, it
+  // returns in ~10 s. Once a NAKL has been
+  // answered with a re-spray, later rounds wait long enough to cover the
+  // client's re-NAKL interval (_omPostEndQuietMs() + 6000 ≈ 10200 ms on
+  // device) plus airtime, because the client re-NAKLs ~10.2 s apart when a
+  // repair spray is fully lost — a 6 s round would expire ~3 s before the
+  // next NAKL arrives and the relay would return while the client keeps
+  // asking. The long wait applies only after a NAKL was seen (the relay
+  // KNOWS the client needs repair); a round with no reply still returns at
+  // once, and the total is capped at 4 repair rounds.
+  // Dedup: onRxPacket suppresses an identical NAKL for 10 s. After a
+  // re-spray the consumed NAKL's dedup entry is cleared, so the client's
+  // next round (same missing list, arriving promptly when the repair END
+  // was received but the chunk was lost) is accepted instead of dropped.
+  // A legacy client ACKed every chunk during the spray — its final cumulative
+  // ACK may already be queued.
+  let reply = _popFountainReply(transferId, total);
+  if (reply && reply.type === 'ACK') {
+    addMsg('sys', `🌊 Fountain complete — final ACK:${reply.seq}`);
+    relayStatusFn('✅', `Fountain complete · ${total} chunks · ${hostname}`, '#00ff88');
+    return true;
+  }
+  const firstWindowMs = _fountainFinalReplyWindowMs();
+  // Post-repair window: client's re-NAKL interval + airtime margin, bounded.
+  const postRepairWindowMs = (() => {
+    try {
+      const q = (typeof _omPostEndQuietMs === 'function') ? _omPostEndQuietMs() : 4200;
+      return Math.min(15000, Math.max(6000, q + 6000 + 2000));
+    } catch (_) { return 12000; }
+  })();
+  const ackListenGateMs = _relayAckEchoGateMs();
+  for (let round = 1; round <= _FOUNTAIN_REPAIR_ROUNDS_MAX; round++) {
+    const windowMs = (round === 1) ? firstWindowMs : postRepairWindowMs;
+    // ── Wait one bounded window for the client's final ACK / NAKL ──
+    decoder._chunkMuteCap = Date.now() + ackListenGateMs;
+    decoder.txMuteUntil = Math.min(decoder.txMuteUntil, Date.now() + ackListenGateMs);
+    decoder._postDecodeGateUntil = Math.min(decoder._postDecodeGateUntil || 0, Date.now() + ackListenGateMs);
+    _relayAwaitingAckSeq = total - 1;
+    _relayAwaitingAckTotal = total;
+    _relayAwaitingTransferId = transferId;
+    _relayAckListenUntil = Date.now() + windowMs;
+    _rearmRelayAckListen(false);
+    addMsg('sys', `👂 [V2.3-31] Fountain repair round ${round}/${_FOUNTAIN_REPAIR_ROUNDS_MAX} — ${windowMs}ms for ACK:${total - 1} / NAKL`);
+    const deadline = Date.now() + windowMs;
+    // [V2.3-36] Recovery machinery mirrored from the per-chunk ACK wait: the
+    // per-chunk path decoded DTMF ACKs, the Fountain window decoded nothing
+    // (device 2026-11-12 — the relay never decoded the client's ACK or any of
+    // the 4 IMAGES-REQs, although the same relay decoded per-chunk ACKs fine).
+    const scanRearmStart = Date.now() + Math.max(ackListenGateMs + 90, Math.floor(_chunkAckDelayMs() * 0.22));
+    let lastScanRearmAt = 0;
+    let scanRearmCount = 0;
+    while (Date.now() < deadline && !reply) {
+      if (onRxPacket && onRxPacket._relayAbortTransfer) { addMsg('sys', '✗ Fountain transfer aborted'); return false; }
+      if (omRelayTransferAbortRequested(hostname)) return false;
+      await new Promise(res => setSafeTimeout(res, 50));
+      reply = _popFountainReply(transferId, total);
+      if (reply && reply.type === 'ACK') break;
+      // Soft re-arm keeps SCAN fresh (up to 2x) — a stale scan state is the
+      // first suspect when a long slow-modem window hears nothing.
+      if (!reply && Date.now() >= scanRearmStart && decoder.state === 'SCAN' && (!decoder._liveStreamStarted) && scanRearmCount < 2 && (Date.now() - lastScanRearmAt) >= (CFG.symbolRate >= 30 ? 260 : CFG.symbolRate >= 26 ? 285 : 320)) {
+        lastScanRearmAt = Date.now();
+        scanRearmCount++;
+        _rearmRelayAckListen(true);
+        addMsg('sys', `🔁 [V2.3-36] Fountain soft re-arm in SCAN (round ${round}, ${scanRearmCount}/2)`);
+      }
+      // Heartbeat: keep the AudioContext from suspending during a long
+      // slow-modem window, so the mic keeps feeding the decoder.
+      if (typeof actx !== 'undefined' && actx && actx.state === 'suspended') {
+        try { await actx.resume(); } catch (_) {}
+      }
+      if (typeof actx !== 'undefined' && actx && Date.now() % 2000 < 50) {
+        try {
+          const osc = actx.createOscillator();
+          const g = actx.createGain();
+          g.gain.value = 0.0001;
+          osc.connect(g);
+          g.connect(actx.destination);
+          osc.start();
+          osc.stop(actx.currentTime + 0.005);
+        } catch (_) {}
+      }
+    }
+    decoder._chunkMuteCap = 0;
+    _relayAckListenUntil = 0;
+    _relayAwaitingAckSeq = -1;
+    _relayAwaitingAckTotal = 0;
+    _relayAwaitingTransferId = '';
+
+    // [V2.3-36] LOCK grace + RX diagnostic (mirrors the per-chunk ACK wait):
+    // if the decoder locked onto a preamble right at the deadline, give it a
+    // moment to finish instead of discarding it. And when a round ends with
+    // no reply, log the decoder/DTMF-receiver state so the next device failure
+    // shows whether the relay heard anything at all.
+    if (!reply && decoder.state === 'LOCK') {
+      const _graceMs = Math.max(250, Math.min(800, Math.ceil(2000 / Math.max(1, CFG.symbolRate)) + 200));
+      const _graceEnd = Date.now() + _graceMs;
+      addMsg('sys', `⏸ [V2.3-36] LOCK grace: deadline hit while in LOCK — waiting up to ${_graceMs}ms for decode`);
+      while (Date.now() < _graceEnd && !reply) {
+        await new Promise(res => setSafeTimeout(res, 40));
+        reply = _popFountainReply(transferId, total);
+        if (reply) break;
+        if (decoder.state !== 'LOCK') break;
+      }
+      if (reply) addMsg('sys', `✓ [V2.3-36] LOCK grace recovered ${reply.type}`);
+    }
+    if (!reply && round === 1) {
+      try {
+        let _dtmfSt = '';
+        if (CFG && CFG.mod === 'dtmf' && typeof ACNET_DTMF_RX !== 'undefined' && ACNET_DTMF_RX && typeof ACNET_DTMF_RX.status === 'function') {
+          const _s = ACNET_DTMF_RX.status();
+          _dtmfSt = ` DTMF rx={collecting:${!!_s.collecting},digits:${_s.digits},frames:${_s.frames},symbols:${_s.symbols},err:${_s.lastError || ''}}`;
+        }
+        addMsg('sys', `🔍 [V2.3-36] Fountain round 1 no reply — decoder state=${decoder.state || '?'}, txMuteUntil in ${Math.max(0, (decoder.txMuteUntil || 0) - Date.now())}ms${_dtmfSt}`);
+      } catch (_) {}
+    }
+
+    if (reply && reply.type === 'ACK' && reply.seq >= total - 1) {
+      addMsg('sys', `🌊 Fountain complete — final ACK:${reply.seq}`);
+      relayStatusFn('✅', `Fountain complete · ${total} chunks · ${hostname}`, '#00ff88');
+      return true;
+    }
+    let missing = [];
+    if (reply && reply.type === 'NAKL') missing = reply.list.slice();
+    else if (reply && reply.type === 'NAK') missing = [reply.seq];
+    missing = [...new Set(missing.map(n => parseInt(n, 10)).filter(n => Number.isInteger(n) && n >= 0 && n < total))].slice(0, 64);
+    if (!missing.length) {
+      // No usable reply in this round — do NOT wait again (that was the
+      // ~50-60 s stall). Proceed to images; the client falls back to its
+      // normal re-request path for any missing chunks.
+      addMsg('sys', `🌊 [V2.3-28] Fountain final reply not received in ${windowMs}ms — proceeding to images (client will re-request any missing chunks)`);
+      relayStatusFn('✅', `Fountain spray done · ${total} chunks · ${hostname}`, '#00ff88');
+      return true;
+    }
+    // ── Re-spray ONLY the listed chunks + END, then wait again ──
+    addMsg('sys', `🌊 Fountain repair round ${round}/${_FOUNTAIN_REPAIR_ROUNDS_MAX}: resending ${missing.length} chunks [${missing.slice(0, 12).join(',')}${missing.length > 12 ? '…' : ''}]`);
+    relayStatusFn('🔁', `Fountain repair ${round}/${_FOUNTAIN_REPAIR_ROUNDS_MAX}: ${missing.length} chunks…`, '#ffaa00');
+    // [V2.3-40] Repair silence (same risk as the late repair): the popped
+    // NAKL may be the client's FIRST copy — wait for the duplicate TX +
+    // post-TX mute before TXing, or the re-spray collides with it.
+    const _repairSilenceMs = _fountainRepairSilenceMs();
+    addMsg('sys', `⏸ [V2.3-40] Repair silence ${_repairSilenceMs}ms before re-spray (client duplicate NAKL may still be on the air)`);
+    await relaySleepCtx(_repairSilenceMs);
+    for (const s of missing) {
+      if (onRxPacket && onRxPacket._relayAbortTransfer) return false;
+      if (omRelayTransferAbortRequested(hostname)) return false;
+      await txChunk(s);
+      await relaySleepCtx(gapMs);
+    }
+    await txEnd();
+    // Clear the consumed NAKL's intake dedup entry so the client's next
+    // round (same missing list) is accepted instead of dropped as a dup.
+    try {
+      if (onRxPacket && onRxPacket._recentAcks && reply && reply.type === 'NAKL' && Array.isArray(reply.list)) {
+        onRxPacket._recentAcks.delete('NAKL:' + String(reply.transferId || '').toUpperCase() + ':' + reply.list.join(','));
+      }
+    } catch (_) {}
+    addMsg('sys', `🌊 [V2.3-31] Fountain repair round ${round} spray done — waiting for next reply`);
+    reply = null; // loop: wait for the client's next ACK/NAKL
+  }
+  // NAKLs kept arriving for 4 rounds and no final ACK — stop here rather
+  // than stalling; the client falls back to its re-request path.
+  addMsg('sys', `🌊 [V2.3-31] Fountain repair rounds exhausted (${_FOUNTAIN_REPAIR_ROUNDS_MAX}) — proceeding to images (client will re-request any missing chunks)`);
+  relayStatusFn('✅', `Fountain repair done · ${total} chunks · ${hostname}`, '#00ff88');
+  return true;
+}
+
+// Client side: runs when the post-END quiet window expires on a fountain
+// transfer. Sends ONE final cumulative ACK when everything landed, or ONE
+// consolidated NAKL listing the missing seqs. Returns true when it re-armed
+// a repair wait (caller must NOT assemble yet), false when assembly should
+// proceed.
+function _fountainClientFinalize(total) {
+  const t = Number(total) || Number(_chunkStore.total) || 0;
+  if (!t || !_chunkStore._fountain) return false;
+  const missing = [];
+  for (let i = 0; i < t; i++) if (_chunkStore.chunks[i] === undefined) missing.push(i);
+  if (!missing.length) {
+    const frame = _padAck(_freshChunkAckFrame('ACK', _chunkStore.transferId || '', t - 1));
+    addMsg('sys', `🌊 Fountain complete locally — single final ACK:${t - 1}, assembling`);
+    try { _transmitAck(frame).catch(() => {}); } catch (_) {}
+    return false;
+  }
+  _chunkStore._fountainNaks = (_chunkStore._fountainNaks || 0) + 1;
+  if (_chunkStore._fountainNaks > _FOUNTAIN_REPAIR_ROUNDS) {
+    addMsg('sys', `🌊 Fountain: ${_FOUNTAIN_REPAIR_ROUNDS} consolidated NAK rounds exhausted — assembling partial`);
+    return false;
+  }
+  const list = missing.slice(0, _FOUNTAIN_NAKL_MAX);
+  const _naklRaw = _fountainNaklFrame(_chunkStore.transferId || '', list);
+  const frame = _padAck(_naklRaw);
+  addMsg('sys', `🌊 Fountain: ${missing.length} missing — NAKL round ${_chunkStore._fountainNaks}/${_FOUNTAIN_REPAIR_ROUNDS} [${list.join(',')}${missing.length > list.length ? '…' : ''}]`);
+  try { _noteClientDecodeIssue(`Requesting ${missing.length} missing chunks (consolidated repair ${_chunkStore._fountainNaks})`, 'bad'); } catch (_) {}
+  try { _transmitAck(frame).catch(() => {}); } catch (_) {}
+  // Cap the post-TX mute so the repair spray lands cleanly, then wait for it.
+  try {
+    decoder.txMuteUntil = Math.min(decoder.txMuteUntil, Date.now() + CHK_ACK_ECHO_MS);
+    decoder._postDecodeGateUntil = Math.min(decoder._postDecodeGateUntil || 0, Date.now() + CHK_ACK_ECHO_MS);
+    decoder.sp = decoder.wp; decoder.state = 'SCAN'; decoder.scanHist = 0; decoder.lockPos = -1; decoder._consecPreamble = 0; decoder._guardEndTime = 0;
+  } catch (_) {}
+  _fountainClientRepairWait(t, _naklRaw);
+  return true;
+}
+
+// Client side: after sending a NAKL, give the relay's repair spray + END a
+// quiet window to land, then re-run the consolidated repair decision.
+function _fountainClientRepairWait(t, naklFrame) {
+  _omClearChunkFinalizeTimer();
+  // [V2.3-36] The wait must cover the NAKL's own airtime plus the relay's
+  // turnaround and the first repair chunk — on DTMF a single NAKL takes
+  // ~7.4 s, longer than the old 7.2 s wait, so the client re-NAKLed while its
+  // own NAKL was still on the air and never heard the repair spray.
+  // _fountainFrameAirMs returns 0 for CYRINX/GGwave, so their wait is unchanged.
+  let waitMs = _omPostEndQuietMs() + 6000;
+  try {
+    const naklAir = (typeof _fountainFrameAirMs === 'function') ? _fountainFrameAirMs(naklFrame || 'NAKL:XXX:1') : 0;
+    if (naklAir > 0) waitMs = Math.max(waitMs, naklAir + _omPostEndQuietMs() + 6000);
+  } catch (_) {}
+  _chunkRxActive = true;
+  try { addMsg('sys', `⏸ Fountain repair round — holding ${waitMs}ms for repair spray`); } catch (_) {}
+  _chunkStore._finalizeTimer = setSafeTimeout(() => {
+    _chunkStore._finalizeTimer = null;
+    if (_fountainClientFinalize(t)) return;
+    _assembleChunks(t);
+  }, waitMs);
+}
+
+/*═══════════════════════════════════════════════════════════════════════════
    GGWAVE CHUNKED TRANSMIT
    Same protocol as FSK but uses ggwave for audio TX/RX.
    Mic is stopped before TX and restarted after to avoid self-echo.
 ═══════════════════════════════════════════════════════════════════════════*/
 async function transmitChunkedGgwave(respText, hostname, relayStatusFn) {
+  window._lastTxWasFountain = false; // [V2.3-29] ggwave never uses Fountain — image auto-push stays on
   const _txHostLower = String(hostname||'').toLowerCase();
   const _isOmRelayTx = _txHostLower === 'openmail';
   const _isPublicMailRelayTx = /public\.?mail|publicmail/.test(_txHostLower) || /^PMR1\s/.test(String(respText||''));
@@ -19699,6 +20833,10 @@ async function fetchPage(url){
     if (tgtCs) {
       req = req.replace(/^Host:/m, tgtCs + ':');
     }
+    // V2.3-3: advertise Robot 36 SSTV page-image capability (bilateral opt-in)
+    try { if (window._acnetSstvImgOpt) req = req.replace(/\n\n$/, '\nX-SSTV: robot36\n\n'); } catch (_) {}
+    // V2.3-23: advertise Fountain spray + consolidated NAKL capability (bilateral opt-in)
+    try { if (window._acnetFountainOpt) req = req.replace(/\n\n$/, '\nX-Fountain: 1\n\n'); } catch (_) {}
     addMsg('sys', `\uD83D\uDCE4 CLIENT sending request: ${req.split('\n')[0]}`);
     const byteLen = _ENC.encode(req).length;
     const bpsEff = _effectivePayloadBps();
@@ -19860,9 +20998,20 @@ async function fetchPage(url){
       const body = await buildRelayBody(raw, ct, parsed.hostname);
       const respText = buildRelayResponse(resp.status, parsed.hostname, body);
       relayTxWarn(respText);
+      // [V2.3-29] Retain before the spray (see STAGE 5) so an early IMAGES-REQ can be answered.
+      if (/html/i.test(ct || '')) { window._relayLastPageForImages = { raw: raw, hostname: parsed.hostname, url: url, at: Date.now() }; window._relayImagesSentFor = null; }
       await (CFG.mod === 'ggwave' ? transmitChunkedGgwave : transmitChunked)(respText, parsed.hostname, (icon, msg) => {
         bStat.textContent = `${icon} ${parsed.hostname}: ${msg.replace(/<[^>]+>/g,'').slice(0,60)}`;
       });
+      // V2.3-3: optional Robot 36 SSTV page images after a direct-nav chunked TX
+      // [V2.3-29] Fountain is client-driven here too — skip the auto-push after a Fountain spray.
+      if (/html/i.test(ct || '')) {
+        if (window._lastTxWasFountain) {
+          addMsg('sys', '📷 [V2.3-29] skipping auto-push after Fountain spray — waiting for client IMAGES-REQ');
+        } else {
+          try { await window.ACNET_sstvImg.sendPageImages(raw, parsed.hostname, null, url); window._relayImagesSentFor = url; } catch (e) { addMsg('sys', '📷 SSTV images error: ' + String(e && e.message || e).slice(0, 100)); }
+        }
+      }
     }
   }catch(fetchErr){
     bStat.textContent=`✗ ${fetchErr.message}`;
@@ -20075,6 +21224,41 @@ async function renderHTTP(text) {
   }
 }
 
+
+// V2.3-3: strictly acoustic page images. When clientMode + SSTV IMG option
+// is on, the client must not fetch <img> directly over the network — images
+// arrive only via SSTV audio from the relay. Replace <img> with placeholders;
+// the SSTV gallery (populated acoustically, at the bottom of the page) is
+// the sole image source.
+function _stripImagesForAcoustic(doc) {
+  try {
+    doc.querySelectorAll('img').forEach(img => {
+      const ph = doc.createElement('div');
+      ph.setAttribute('class', 'acnet-sstv-img-ph');
+      ph.setAttribute('style', 'display:inline-block;max-width:100%;padding:8px 12px;margin:4px 0;background:#f0f4ff;border:1px dashed #88a;color:#445;font-size:13px;border-radius:4px;');
+      const alt = img.getAttribute('alt') || img.getAttribute('title') || 'image';
+      ph.textContent = '📷 ' + alt + ' — via SSTV audio (see 📷 Page images gallery at the bottom of the page)';
+      if (img.parentNode) img.parentNode.replaceChild(ph, img);
+    });
+    doc.querySelectorAll('source[src],video[src],audio[src]').forEach(el => el.removeAttribute('src'));
+    doc.querySelectorAll('video, audio').forEach(el => { el.querySelectorAll('source').forEach(s => s.removeAttribute('src')); });
+    doc.querySelectorAll('[style]').forEach(el => {
+      try {
+        let s = el.getAttribute('style') || '';
+        s = s.replace(/background(-image)?\s*:[^;]+;?/gi, '');
+        if (s.trim()) el.setAttribute('style', s); else el.removeAttribute('style');
+      } catch (_) {}
+    });
+    doc.querySelectorAll('link[rel]').forEach(el => {
+      const rel = (el.getAttribute('rel') || '').toLowerCase();
+      if (/stylesheet|icon|preload|prefetch/.test(rel)) el.remove();
+    });
+  } catch (_) {}
+}
+function _sstvImgGalleryPlaceholderHtml() {
+  return '<div id="sstvImgGallery" style="border-top:2px solid #0a0;margin:12px 0;padding:8px;background:#f6fff6"><div style="font-weight:bold;margin-bottom:6px">📷 Page images <span style="font-weight:normal;font-size:12px;color:#666">waiting for SSTV audio…</span></div><div data-gal style="display:flex;flex-wrap:wrap;gap:8px"></div></div>';
+}
+
 function _renderHTMLInto(htmlStr, baseUrl, container) {
   const doc = new DOMParser().parseFromString(htmlStr, 'text/html');
   doc.querySelectorAll('script,noscript,iframe').forEach(s => s.remove());
@@ -20097,6 +21281,8 @@ function _renderHTMLInto(htmlStr, baseUrl, container) {
     doc.querySelectorAll('img[src],source[src]').forEach(el => rw(el,'src'));
     doc.querySelectorAll('link[href]').forEach(el => rw(el,'href'));
   }
+  // V2.3-3: strip direct images when SSTV page images are on (strictly acoustic)
+  try { if ((typeof clientMode !== 'undefined' && clientMode) && window._acnetSstvImgOpt) _stripImagesForAcoustic(doc); } catch (_) {}
   const styles  = Array.from(doc.querySelectorAll('style')).map(s => s.textContent).join('\n');
   const bodyHtml = doc.body ? doc.body.innerHTML : doc.documentElement.innerHTML;
   // Use a data attribute instead of overwriting id to avoid clobbering host DOM element IDs
@@ -20133,6 +21319,14 @@ function _renderHTMLInto(htmlStr, baseUrl, container) {
     try { navTo(new URL(href, _base || location.href).href); } catch(_) { navTo(href); }
   };
   container.addEventListener('click', interceptRenderedLink, true);
+  // V2.3-3: gallery placeholder at the bottom of the page (filled acoustically)
+  try {
+    if ((typeof clientMode !== 'undefined' && clientMode) && window._acnetSstvImgOpt && !container.querySelector('#sstvImgGallery')) {
+      const _gal = document.createElement('div');
+      _gal.innerHTML = _sstvImgGalleryPlaceholderHtml();
+      container.appendChild(_gal.firstChild);
+    }
+  } catch (_) {}
 }
 
 /* ── Faithful HTML renderer — direct innerHTML injection, works on file:// ── */
@@ -20172,6 +21366,9 @@ function _renderHTMLFaithful(htmlStr, baseUrl, container) {
       else el.removeAttribute('style');
     });
 
+    // V2.3-3: strip direct images when SSTV page images are on (strictly acoustic)
+    try { if ((typeof clientMode !== 'undefined' && clientMode) && window._acnetSstvImgOpt) _stripImagesForAcoustic(doc); } catch (_) {}
+
     // Rewrite relative URLs to absolute
     const _base = baseUrl || '';
     if (_base) {
@@ -20186,6 +21383,9 @@ function _renderHTMLFaithful(htmlStr, baseUrl, container) {
     }
 
     const bodyHtml = doc.body ? doc.body.innerHTML : doc.documentElement.innerHTML;
+    // V2.3-3: gallery placeholder at the bottom of the page itself (inside the iframe body)
+    let _sstvGalHtml = '';
+    try { if ((typeof clientMode !== 'undefined' && clientMode) && window._acnetSstvImgOpt) _sstvGalHtml = _sstvImgGalleryPlaceholderHtml(); } catch (_) {}
 
     // Clear any previous render in the container
     container.querySelectorAll('[data-acnet-render],[data-acnet-iframe]').forEach(f => f.remove());
@@ -20198,7 +21398,7 @@ function _renderHTMLFaithful(htmlStr, baseUrl, container) {
       'html{height:100%;overflow:hidden;}',
       'body{margin:0;padding:12px 16px;background:#fff;color:#111;',
       '  font-family:system-ui,Segoe UI,Arial,sans-serif;font-size:15px;line-height:1.65;',
-      '  max-width:960px;height:100%;overflow-y:auto;box-sizing:border-box;}',
+      '  max-width:none;height:100%;overflow-y:auto;box-sizing:border-box;}',
       'div,section,article,main,header,footer,nav,aside,figure{display:block;}',
       'span,em,strong,b,i,u,small,abbr,cite,code,kbd,mark,q,s,sub,sup,time,var{display:inline;}',
       'table{display:table;border-collapse:collapse;width:100%;max-width:100%;margin:.5em 0;}',
@@ -20224,12 +21424,16 @@ function _renderHTMLFaithful(htmlStr, baseUrl, container) {
       + '<meta charset="utf-8">\n'
       + '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
       + '<style>' + IFRAME_RESET + '</style>\n'
-      + '</head><body>' + bodyHtml + '</body></html>';
+      + '</head><body>' + bodyHtml + _sstvGalHtml + '</body></html>';
 
     // Sandboxed iframe: allow-same-origin so we can add click listeners after load.
     // Deliberately NO allow-scripts — page JS would re-hide content.
     const iframe = document.createElement('iframe');
     iframe.setAttribute('data-acnet-iframe', '1');
+    // V2.3-18: record the rendered URL so ensureClientStream can tell a
+    // late packet for the SAME already-rendered page (do not reboot) from a
+    // fresh navigation (boot normally — navTo already cleared the old render).
+    iframe.setAttribute('data-acnet-url', String(baseUrl || ''));
     // Keep navigation inside ACNET.  In particular, do not grant the
     // sandbox popup escape hatch to links from decompressed content.
     iframe.setAttribute('sandbox', 'allow-same-origin allow-forms');
@@ -24260,17 +25464,12 @@ function _loadImg(file) {
     const img = new Image();
     img.onload = () => {
       if (!encCtx) return;
-      const W = PD.W, H = PD.H;
-      // Cover-fit: scale so image fills the frame, crop centre
-      const scale = Math.max(W / img.naturalWidth, H / img.naturalHeight);
-      const dw = Math.round(img.naturalWidth * scale);
-      const dh = Math.round(img.naturalHeight * scale);
-      encCtx.fillStyle = '#000';
-      encCtx.fillRect(0, 0, W, H);
-      encCtx.drawImage(img, Math.round((W - dw) / 2), Math.round((H - dh) / 2), dw, dh);
+      _encImg = img;
+      _drawEncImg();
+      const _dims = _sstvEncDims();
       if (encWrap) encWrap.style.display = '';
       if (drop) drop.style.display = 'none';
-      _eStat(`Image loaded (${W}\u00d7${H}). Click \u2699 ENCODE.`);
+      _eStat('Image loaded (' + _dims[0] + '×' + _dims[1] + '). Click ⚙ ENCODE.');
       if (encodeBtn) encodeBtn.disabled = false;
       if (changeImgBtn) changeImgBtn.style.display = '';
     };
@@ -24294,6 +25493,7 @@ changeImgBtn && changeImgBtn.addEventListener('click', () => fileIn && fileIn.cl
 // ── PD290 encoder ────────────────────────────────────────────────────────
 async function _encode() {
   if (!encCtx || !encCanvas) return;
+  if (_sstvEncMode() === 'robot36') return _encodeRobot36();
 
   const SR  = 44100;
   const W   = PD.W;    // 800
@@ -24471,7 +25671,7 @@ playBtn && playBtn.addEventListener('click', () => {
   _eSrc.start();
   _ePlaying = true;
   if (stopEncBtn) stopEncBtn.disabled = false;
-  _eStat('\u25b6 Playing PD290 audio \u2014 point speaker at receiving radio\u2026');
+  _eStat(_sstvEncMode() === 'robot36' ? '▶ Playing Robot 36 audio — point speaker at receiving radio…' : '▶ Playing PD290 audio — point speaker at receiving radio…');
 });
 
 stopEncBtn && stopEncBtn.addEventListener('click', () => {
@@ -24500,7 +25700,7 @@ wavBtn && wavBtn.addEventListener('click', () => {
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([buf], {type:'audio/wav'}));
-  a.download = 'sstv_pd290_' + Date.now() + '.wav';
+  a.download = (_sstvEncMode() === 'robot36' ? 'sstv_robot36_' : 'sstv_pd290_') + Date.now() + '.wav';
   a.click();
   URL.revokeObjectURL(a.href);
 });
@@ -25136,6 +26336,7 @@ function _drawSpec(data) {
 }
 
 async function _startListen() {
+  if (_sstvDecMode() === 'robot36') return _startListenR36();
   if (typeof duplexActive !== 'undefined' && duplexActive) {
     _dStat('Stop ACNET duplex first!');
     return;
@@ -25186,6 +26387,7 @@ async function _startListen() {
 }
 
 function _stopListen() {
+  try { _stopListenR36(); } catch (_) {}
   _dListening = false; _dDecoding = false; _pdLineFracCarry = 0; _dProcScheduled=false; _dProcRunning=false; _dFallbackAllowed=false; _pdResetRxTracking(false);
   if (_dProc)  { try {_dProc.disconnect();}  catch(_) {} _dProc  = null; }
   if (_dMic)   { try {_dMic.disconnect();  _dMic.mediaStream.getTracks().forEach(t=>t.stop());} catch(_) {} _dMic = null; }
@@ -25206,7 +26408,7 @@ saveBtn && saveBtn.addEventListener('click', () => {
   if (!decCanvas) return;
   const a = document.createElement('a');
   a.href = decCanvas.toDataURL('image/png');
-  a.download = 'sstv_pd290_' + Date.now() + '.png';
+  a.download = (_sstvDecMode() === 'robot36' ? 'sstv_robot36_' : 'sstv_pd290_') + Date.now() + '.png';
   a.click();
 });
 clearBtn && clearBtn.addEventListener('click', () => { _dInit(); _dStat('Cleared.'); });
@@ -25214,6 +26416,683 @@ clearBtn && clearBtn.addEventListener('click', () => { _dInit(); _dStat('Cleared
 // Init
 _dInit();
 if (specCx && specCv) { specCx.fillStyle = '#040414'; specCx.fillRect(0, 0, specCv.width, specCv.height); }
+
+
+// ════════════════════════════════════════════════════════════════════════
+// Robot 36 SSTV core — ported from MIOS via ACNET_79 (VIS auto-detect engine).
+// ════════════════════════════════════════════════════════════════════════
+  const R36_SSTV_F = { BLACK: 1500, WHITE: 2300, SYNC: 1200, VIS: 1900, VIS_1: 1100, VIS_0: 1300 };
+  const R36_SSTV_MODES = {
+    robot36: { name: "Robot 36", width: 320, height: 240, vis: 0x08, kind: "robot",
+      syncMs: 9.0, porchMs: 3.0, lineMs: 150, yOff: 3.0, yMs: 88.0, sepMs: 4.5, cOff: 97.0, cMs: 44.0 },
+    martin1: { name: "Martin M1", width: 320, height: 256, vis: 0x2C, kind: "rgb",
+      syncMs: 4.862, porchMs: 0.572, scanMs: 146.432, sepMs: 0.572, lineMs: 446.446,
+      ch: [["G", 0.572], ["B", 0.572 + 146.432 + 0.572], ["R", 0.572 + 2 * (146.432 + 0.572)]] }
+  };
+  for (const m of Object.values(R36_SSTV_MODES)) {
+    m.endMs = m.kind === "rgb" ? Math.max(...m.ch.map(c => c[1] + m.scanMs)) : m.cOff + m.cMs;
+  }
+
+  function R36_buildTransmission(imgData, mode, sr) {
+    const w = mode.width, h = mode.height, d = imgData.data;
+    let out = new Float32Array(Math.ceil(sr * (h * mode.lineMs + 2500) / 1000));
+    let pos = 0, T = 0, ph = 0;
+    const toneTo = (f, Tend, silent) => {
+      const n = Math.round(Tend * sr / 1000) - pos; T = Tend;
+      if (n <= 0) return;
+      if (pos + n > out.length) { const o = new Float32Array(out.length * 2); o.set(out); out = o; }
+      if (silent) { pos += n; return; }
+      const wr = 2 * Math.PI * f / sr;
+      for (let i = 0; i < n; i++) { out[pos++] = 0.75 * Math.sin(ph); ph += wr; if (ph > 6.283185307179586) ph -= 6.283185307179586; }
+    };
+    const ms = (f, t) => toneTo(f, T + t);
+    const pf = v => R36_SSTV_F.BLACK + (v < 0 ? 0 : v > 255 ? 255 : v) / 255 * (R36_SSTV_F.WHITE - R36_SSTV_F.BLACK);
+    const scan = (get, dur) => { const t0 = T; for (let x = 0; x < w; x++) toneTo(pf(get(x)), t0 + (x + 1) * dur / w); };
+    const rgb = (y, c) => x => d[(y * w + x) * 4 + c];
+    const CI = { R: 0, G: 1, B: 2 };
+
+    toneTo(0, 80, true);
+    const lead = pos;
+    ms(R36_SSTV_F.VIS, 300); ms(R36_SSTV_F.SYNC, 10); ms(R36_SSTV_F.VIS, 300); ms(R36_SSTV_F.SYNC, 30);
+    let ones = 0;
+    for (let i = 0; i < 7; i++) { const b = (mode.vis >> i) & 1; ones += b; ms(b ? R36_SSTV_F.VIS_1 : R36_SSTV_F.VIS_0, 30); }
+    ms(ones & 1 ? R36_SSTV_F.VIS_1 : R36_SSTV_F.VIS_0, 30);
+    ms(R36_SSTV_F.SYNC, 30);
+
+    if (mode.kind === "rgb") {
+      for (let y = 0; y < h; y++) {
+        ms(R36_SSTV_F.SYNC, mode.syncMs); ms(R36_SSTV_F.BLACK, mode.porchMs);
+        for (const [c] of mode.ch) { scan(rgb(y, CI[c]), mode.scanMs); ms(R36_SSTV_F.BLACK, mode.sepMs); }
+      }
+    } else {
+      for (let y = 0; y < h; y++) {
+        const odd = y & 1;
+        const Y = x => { const i = (y * w + x) * 4; return 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; };
+        ms(R36_SSTV_F.SYNC, mode.syncMs); ms(R36_SSTV_F.BLACK, mode.porchMs);
+        scan(Y, mode.yMs);
+        ms(odd ? R36_SSTV_F.WHITE : R36_SSTV_F.BLACK, mode.sepMs); ms(R36_SSTV_F.VIS, 1.5);
+        scan(x => { const i = (y * w + x) * 4, yy = Y(x);
+          return odd ? 0.564 * (d[i + 2] - yy) + 128 : 0.713 * (d[i] - yy) + 128; }, mode.cMs);
+      }
+    }
+    const end = pos;
+    toneTo(0, T + 40, true);
+    const fade = Math.round(sr * 0.004);
+    for (let i = 0; i < fade; i++) { const g = i / fade; out[lead + i] *= g; out[end - 1 - i] *= g; }
+    return out.slice(0, pos);
+  }
+
+  class R36_Demod {
+    constructor(sr) {
+      this.sr = sr; this.D = Math.max(1, Math.round(sr / 12000)); this.rate = sr / this.D;
+      this.dphi = 2 * Math.PI * 1900 / sr; this.phase = 0;
+      const w = 2 * Math.PI * 1250 / sr, cw = Math.cos(w);
+      this.sec = [0.5176, 0.7071, 1.9319].map(Q => {
+        const al = Math.sin(w) / (2 * Q), a0 = 1 + al;
+        return { b0: (1 - cw) / 2 / a0, b1: (1 - cw) / a0, a1: -2 * cw / a0, a2: (1 - al) / a0, i0: 0, i1: 0, q0: 0, q1: 0 };
+      });
+      this.pI = 0; this.pQ = 0; this.aR = 0; this.aI = 0; this.cnt = 0;
+    }
+    process(inp, cb) {
+      const k = this.sr / (2 * Math.PI), S = this.sec;
+      for (let n = 0; n < inp.length; n++) {
+        let i = inp[n] * Math.cos(this.phase), q = -inp[n] * Math.sin(this.phase);
+        this.phase += this.dphi; if (this.phase > 6.283185307179586) this.phase -= 6.283185307179586;
+        for (let s = 0; s < 3; s++) {
+          const c = S[s]; let y = c.b0 * i + c.i0; c.i0 = c.b1 * i - c.a1 * y + c.i1; c.i1 = c.b0 * i - c.a2 * y; i = y;
+          y = c.b0 * q + c.q0; c.q0 = c.b1 * q - c.a1 * y + c.q1; c.q1 = c.b0 * q - c.a2 * y; q = y;
+        }
+        this.aR += i * this.pI + q * this.pQ; this.aI += q * this.pI - i * this.pQ;
+        this.pI = i; this.pQ = q;
+        if (++this.cnt >= this.D) {
+          let f = 1900 + Math.atan2(this.aI, this.aR) * k;
+          f = f < 800 ? 800 : f > 3000 ? 3000 : f;
+          cb(f, Math.hypot(this.aR, this.aI));
+          this.aR = 0; this.aI = 0; this.cnt = 0;
+        }
+      }
+    }
+  }
+
+  class R36_Core {
+    constructor(rate) {
+      this.rate = rate; this.cap = 1 << 20; this.cs = new Float64Array(this.cap + 1); this.cw = new Float64Array(this.cap + 1); this.n = 0;
+      this.fs = 1; this.state = "VIS"; this.mode = null; this.pos = 0; this.runs = [];
+      this.cls = null; this.cand = null; this.candN = 0; this.runStart = 0;
+      this.minN = Math.max(2, Math.round(rate * 0.001));
+      this.onMode = null; this.onLine = null; this.onDone = null;
+    }
+    ms(x) { return x * this.rate / this.fs / 1000; }
+    push(f, w = 1) {
+      if (this.n + 1 >= this.cap) {
+        this.cap *= 2;
+        const c = new Float64Array(this.cap + 1); c.set(this.cs); this.cs = c;
+        const d = new Float64Array(this.cap + 1); d.set(this.cw); this.cw = d;
+      }
+      const wt = w + 1e-7;
+      this.cs[this.n + 1] = this.cs[this.n] + f * wt; this.cw[this.n + 1] = this.cw[this.n] + wt; this.n++;
+    }
+    f(i) { return (this.cs[i + 1] - this.cs[i]) / (this.cw[i + 1] - this.cw[i]); }
+    at(A, t) {
+      if (t <= 0) return 0; if (t >= this.n) return A[this.n];
+      const i = Math.floor(t); return A[i] + (t - i) * (A[i + 1] - A[i]);
+    }
+    mean(a, b) { if (b - a < 1e-6) b = a + 1; return (this.at(this.cs, b) - this.at(this.cs, a)) / (this.at(this.cw, b) - this.at(this.cw, a)); }
+    step() {
+      while (this.pos < this.n && (this.state === "VIS" || this.state === "FIRST")) this._classify(this.pos++);
+      if (this.state === "LINES") this._lines();
+    }
+    _classify(i) {
+      const f = this.f(i), c = f > 1700 && f < 2100 ? "A" : f < 1400 ? "L" : "X";
+      if (this.cls === null) { this.cls = c; this.runStart = i; return; }
+      if (c === this.cls) { this.cand = null; this.candN = 0; return; }
+      if (c === this.cand) this.candN++; else { this.cand = c; this.candN = 1; }
+      if (this.candN >= this.minN) {
+        const end = i - this.candN + 1;
+        this._run(this.cls, this.runStart, end - this.runStart);
+        this.cls = this.cand; this.runStart = end; this.cand = null; this.candN = 0;
+      }
+    }
+    _run(c, start, len) {
+      const ms = x => this.ms(x);
+      if (this.state === "FIRST") {
+        const m = this.mode;
+        if (c === "L" && len > ms(m.syncMs * 0.6) && len < ms(m.syncMs * 2.5)) this._startLines(start + len);
+        return;
+      }
+      const R = this.runs; R.push({ c, start, len }); if (R.length > 4) R.shift();
+      if (R.length < 4 || R[0].c !== "A" || R[0].len < ms(100) || R[1].c !== "L" || R[1].len < ms(3) || R[1].len > ms(35) ||
+          R[2].c !== "A" || R[2].len < ms(100) || R[3].c !== "L" || R[3].len < ms(200)) return;
+      const t0 = R[3].start; let code = 0, ones = 0;
+      this.fs = Math.min(1.1, Math.max(0.9, this.mean(R[2].start + ms(20), R[2].start + R[2].len - ms(20)) / R36_SSTV_F.VIS));
+      for (let i = 0; i < 8; i++) {
+        const cc = t0 + ms(30 * (i + 1) + 15);
+        const b = this.mean(cc - ms(8), cc + ms(8)) / this.fs < 1200 ? 1 : 0;
+        if (i < 7) code |= b << i; ones += b;
+      }
+      const m = Object.values(R36_SSTV_MODES).find(x => x.vis === code);
+      if (ones % 2 !== 0 || !m) return;
+      this._setMode(m); this.runs = [];
+      if (m.pre) this.state = "FIRST"; else this._startLines(t0 + R[3].len);
+    }
+    forceStart(m) { this.runs = []; this.fs = 1; this._setMode(m); this.state = "FIRST"; }
+    _setMode(m) {
+      this.mode = m; const n = m.width * m.height;
+      this.rgba = new Uint8ClampedArray(n * 4); for (let i = 3; i < n * 4; i += 4) this.rgba[i] = 255;
+      this.Y = new Uint8Array(n); this.cr = new Float32Array(m.width).fill(128); this.cb = new Float32Array(m.width).fill(128);
+      if (this.onMode) this.onMode(m);
+    }
+    _startLines(anchor) { this.state = "LINES"; this.anchor = anchor; this.line = 0; }
+    _lines() {
+      const m = this.mode;
+      while (this.line < m.height) {
+        const a = this.anchor, last = this.line + 1 >= m.height;
+        if (this.n < a + this.ms(last ? m.endMs + 3 : m.lineMs + 5)) return;
+        this._decodeLine(a, this.line);
+        const pred = a + this.ms(m.lineMs);
+        let next = pred;
+        if (!last) {
+          const meas = this._findSync(pred);
+          if (meas !== null) {
+            const err = meas - pred, al = (Math.abs(err) > this.ms(1.2) || this.line < 3) ? 1 : 0.4;
+            next = pred + al * err;
+          }
+        }
+        this.anchor = next; this.line++;
+        if (this.onLine) this.onLine(this.line - 1);
+      }
+      this.state = "DONE"; if (this.onDone) this.onDone();
+    }
+    _findSync(pred) {
+      const m = this.mode, thr = 1350 * this.fs;
+      const lo = Math.max(0, Math.floor(pred - this.ms(m.syncMs + 2))), hi = Math.min(this.n - 1, Math.ceil(pred + this.ms(4)));
+      let fall = null, prev = this.f(lo);
+      for (let i = lo + 1; i <= hi; i++) {
+        const v = this.f(i);
+        if (prev >= thr && v < thr) fall = i - 0.5 + (prev - thr) / (prev - v);
+        else if (prev < thr && v >= thr) {
+          const rise = i - 0.5 + (thr - prev) / (v - prev), sy = this.ms(m.syncMs);
+          if (fall !== null && rise - fall > 0.5 * sy && rise - fall < 1.6 * sy) return (fall + rise) / 2 + sy / 2;
+          if (rise - (fall === null ? lo : fall) > 0.3 * sy) return rise;
+          fall = null;
+        }
+        prev = v;
+      }
+      return null;
+    }
+    _px(s, span, x, w) {
+      const a = s + x * span / w, b = s + (x + 1) * span / w, pw = (b - a) * 0.1;
+      const v = (this.mean(a + pw, b - pw) / this.fs - R36_SSTV_F.BLACK) / (R36_SSTV_F.WHITE - R36_SSTV_F.BLACK) * 255;
+      return v < 0 ? 0 : v > 255 ? 255 : v;
+    }
+    _decodeLine(a, k) {
+      const m = this.mode, w = m.width, ms = x => this.ms(x);
+      if (m.kind === "rgb") {
+        for (const [c, off] of m.ch) {
+          const ci = "RGB".indexOf(c), s = a + ms(off), span = ms(m.scanMs);
+          for (let x = 0; x < w; x++) this.rgba[(k * w + x) * 4 + ci] = this._px(s, span, x, w);
+        }
+      } else {
+        const ys = a + ms(m.yOff), cs = a + ms(m.cOff);
+        for (let x = 0; x < w; x++) this.Y[k * w + x] = this._px(ys, ms(m.yMs), x, w);
+        const odd = k === 0 ? this.mean(a + ms(m.yOff + m.yMs + 0.5), a + ms(m.yOff + m.yMs + 4)) / this.fs > 1900 : !this.lastOdd;
+        this.lastOdd = odd;
+        const C = odd ? this.cb : this.cr;
+        for (let x = 0; x < w; x++) C[x] = this._px(cs, ms(m.cMs), x, w);
+        this._robotPaint(k); if (odd && k > 0) this._robotPaint(k - 1);
+      }
+    }
+    _robotPaint(k) {
+      const w = this.mode.width, cl = v => v < 0 ? 0 : v > 255 ? 255 : v;
+      for (let x = 0; x < w; x++) {
+        const Y = this.Y[k * w + x], R = Y + (this.cr[x] - 128) / 0.713, B = Y + (this.cb[x] - 128) / 0.564;
+        const G = (Y - 0.299 * R - 0.114 * B) / 0.587, i = (k * w + x) * 4;
+        this.rgba[i] = cl(R); this.rgba[i + 1] = cl(G); this.rgba[i + 2] = cl(B);
+      }
+    }
+  }
+
+// ── Robot 36 panel mode (V2.3-3, additive — PD290 path untouched when selected) ──
+function _sstvEncMode() { const s = document.getElementById('sstvEncModeSel'); return (s && s.value === 'robot36') ? 'robot36' : 'pd290'; }
+function _sstvDecMode() { const s = document.getElementById('sstvDecModeSel'); return (s && s.value === 'robot36') ? 'robot36' : 'pd290'; }
+function _sstvEncDims() { return _sstvEncMode() === 'robot36' ? [320, 240] : [PD.W, PD.H]; }
+let _encImg = null;
+function _drawEncImg() {
+  if (!_encImg || !encCtx || !encCanvas) return;
+  const dims = _sstvEncDims(), W = dims[0], H = dims[1];
+  encCanvas.width = W; encCanvas.height = H;
+  const scale = Math.max(W / _encImg.naturalWidth, H / _encImg.naturalHeight);
+  const dw = Math.round(_encImg.naturalWidth * scale), dh = Math.round(_encImg.naturalHeight * scale);
+  encCtx.fillStyle = '#000'; encCtx.fillRect(0, 0, W, H);
+  encCtx.drawImage(_encImg, Math.round((W - dw) / 2), Math.round((H - dh) / 2), dw, dh);
+}
+async function _encodeRobot36() {
+  if (!encCtx || !encCanvas || !_encImg) return;
+  const mode = R36_SSTV_MODES.robot36, SR = 44100;
+  _eStat('Encoding Robot 36…'); _eProg(5);
+  _drawEncImg();
+  const imgData = encCtx.getImageData(0, 0, mode.width, mode.height);
+  const samples = R36_buildTransmission(imgData, mode, SR);
+  if (!_eCtx) _eCtx = new AudioContext({ sampleRate: SR });
+  _eBuf = _eCtx.createBuffer(1, samples.length, SR);
+  _eBuf.getChannelData(0).set(samples);
+  const ch = _eBuf.getChannelData(0), fn = Math.floor(0.05 * SR);
+  for (let i = 0; i < fn && i < ch.length; i++) { ch[i] *= i / fn; if (ch.length - 1 - i >= 0) ch[ch.length - 1 - i] *= i / fn; }
+  _eProg(100);
+  _eStat('✔ Encoded ' + (samples.length / SR).toFixed(0) + 's · 320×240 · VIS 8 · ready to play');
+  if (encInfo) { encInfo.style.display = ''; encInfo.innerHTML = '<strong>Robot 36</strong> · 320×240 · ' + (samples.length / SR).toFixed(0) + 's · VIS 8 · ' + (samples.length * 2 / 1024).toFixed(0) + 'kB'; }
+  if (playBtn) playBtn.disabled = false;
+  if (wavBtn) wavBtn.disabled = false;
+}
+// ── Robot 36 decode state (panel LISTEN, separate from the PD290 pipeline) ──
+let _r36Demod = null, _r36Core = null, _r36Ctx = null, _r36Mic = null, _r36Proc = null, _r36Stream = null;
+async function _startListenR36() {
+  if (typeof duplexActive !== 'undefined' && duplexActive) { _dStat('Stop ACNET duplex first!'); return; }
+  try {
+    const ctx = new AudioContext({ sampleRate: 11025 });
+    if (ctx.state === 'suspended') await ctx.resume();
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
+    const mic = ctx.createMediaStreamSource(stream);
+    const proc = ctx.createScriptProcessor(2048, 1, 1);
+    mic.connect(proc); proc.connect(ctx.destination);
+    _r36Ctx = ctx; _r36Mic = mic; _r36Proc = proc; _r36Stream = stream;
+    if (decCanvas) { decCanvas.width = 320; decCanvas.height = 240; }
+    if (decCtx) { decCtx.fillStyle = '#000'; decCtx.fillRect(0, 0, 320, 240); }
+    _dProg(0);
+    const demod = new R36_Demod(ctx.sampleRate), core = new R36_Core(demod.rate);
+    _r36Demod = demod; _r36Core = core;
+    core.onMode = (m) => { _dStat('📺 ' + m.name + ' detected — decoding ' + m.width + '×' + m.height + '…'); };
+    core.onLine = (k) => {
+      try { if (decCtx && core.rgba) decCtx.putImageData(new ImageData(core.rgba, core.mode.width, core.mode.height), 0, 0); } catch (_) {}
+      _dProg(Math.round(((k + 1) / (core.mode ? core.mode.height : 240)) * 100));
+    };
+    core.onDone = () => { _dProg(100); _dStat('✔ ' + (core.mode ? core.mode.name : 'Robot 36') + ' image complete.'); if (saveBtn) saveBtn.disabled = false; };
+    proc.onaudioprocess = (e) => {
+      if (!_r36Demod || !_r36Core) return;
+      const b = e.inputBuffer.getChannelData(0);
+      _r36Demod.process(b, (f, w) => _r36Core.push(f, w));
+      _r36Core.step();
+    };
+    _dStat('Listening for Robot 36 (VIS 8) — browser AGC/NS/EC off — SR ' + Math.round(ctx.sampleRate) + ' Hz…');
+    if (listenBtn) listenBtn.disabled = true;
+    if (stopDecBtn) stopDecBtn.disabled = false;
+  } catch (e) { _dStat('Mic error: ' + e.message); }
+}
+function _stopListenR36() {
+  _r36Demod = null; _r36Core = null;
+  try { if (_r36Proc) _r36Proc.disconnect(); } catch (_) {}
+  try { if (_r36Mic) _r36Mic.disconnect(); } catch (_) {}
+  try { if (_r36Stream) _r36Stream.getTracks().forEach(t => t.stop()); } catch (_) {}
+  try { if (_r36Ctx) _r36Ctx.close(); } catch (_) {}
+  _r36Proc = null; _r36Mic = null; _r36Stream = null; _r36Ctx = null;
+}
+// ── Mode selector wiring (enc/dec) ──
+const _encModeSel = document.getElementById('sstvEncModeSel');
+const _encModeInfo = document.getElementById('sstvEncModeInfo');
+const _decModeSel = document.getElementById('sstvDecModeSel');
+const _decModeInfo = document.getElementById('sstvDecModeInfo');
+const _dropHint = document.getElementById('sstvDropHint');
+if (_encModeSel) _encModeSel.addEventListener('change', () => {
+  const r36 = _encModeSel.value === 'robot36';
+  if (_encModeInfo) _encModeInfo.innerHTML = r36 ? '<strong>Robot 36</strong> · fast VIS 8 · 320×240 · Y/C · ~37s' : '<strong>PD290</strong> · conventional VIS 94 · 800×616 · YCbCr · ~289s';
+  if (_dropHint) _dropHint.textContent = r36 ? 'JPEG · PNG · WEBP · BMP — cropped to 320×240' : 'JPEG · PNG · WEBP · BMP — cropped to 800×616';
+  _drawEncImg();
+  if (_encImg) _eStat(r36 ? 'Image loaded (320×240). Click ⚙ ENCODE.' : 'Image loaded (800×616). Click ⚙ ENCODE.');
+});
+if (_decModeSel) _decModeSel.addEventListener('change', () => {
+  const r36 = _decModeSel.value === 'robot36';
+  if (_decModeInfo) _decModeInfo.innerHTML = r36 ? '<strong>Robot 36</strong> · fast VIS 8 · 320×240 · Y/C · ~37s' : '<strong>PD290</strong> · conventional VIS 94 · 800×616 · YCbCr · ~289s';
+  if (decCanvas) { decCanvas.width = r36 ? 320 : DW; decCanvas.height = r36 ? 240 : DH; }
+  if (r36) { if (decCtx) { decCtx.fillStyle = '#000'; decCtx.fillRect(0, 0, 320, 240); } _dProg(0); if (saveBtn) saveBtn.disabled = true; _dStat('Robot 36 decode ready — point speaker at mic.'); }
+  else { _dInit(); _dStat('PD290 decode ready — point speaker at mic.'); }
+});
+
+// ════════════════════════════════════════════════════════════════════════
+// 📷 SSTV page images — OPTIONAL complement to browsing (Robot 36, V2.3-3).
+// Relay: after a page's chunked TX completes, page <img> URLs are fetched,
+// encoded as Robot 36 (~37s each) and played; the client is announced via
+// SSTVIMG:<n>. Client: with the option on, SSTVIMG:<n> auto-arms the R36
+// decoder on its own mic and appends decoded images to a gallery at the
+// BOTTOM of the rendered page (inside the page iframe when present).
+// Everything is off by default — the 📷 SSTV IMG toggle opts in, and the
+// relay sends only when BOTH ends have it on (X-SSTV header + SSTV-ON beacon).
+// Images are strictly acoustic: when the option is on, the client renderer
+// strips <img>/media srcs (see _stripImagesForAcoustic, main scope) so the
+// SSTV gallery is the sole image source. Limit 10 images: 10 × ~37s ≈ 6 min
+// of airtime; the relay logs how many the page actually had.
+// ════════════════════════════════════════════════════════════════════════
+window._acnetSstvImgOpt = false;
+window._relayClientSstvOk = false;
+window._acnetFountainOpt = false; window._relayClientFountainOk = false; window._relayLastPageForImages = null; window._relayImagesSentFor = null; window._lastTxWasFountain = false; window._lastAssembledWasFountain = false; window._lastAssembledTransferId = ''; window._acnetImagesReqFor = ''; window._acnetImagesReqRetryTimer = null; window._acnetImagesReqRetries = 0; window._acnetImagesReqAnnounced = false; // [V2.3-34] IMAGES-REQ retry state // [V2.3-29] client-driven image request for Fountain // V2.3-23 Fountain (ACNET_69 spray + NAKL), off by default, bilateral like SSTV
+function _sstvImgResolve(u, baseUrl) {
+  try { return new URL(u, baseUrl || undefined).href; } catch (_) { return u; }
+}
+function _extractImageUrls(srcHtml, limit, baseUrl) {
+  const src = String(srcHtml || ''), urls = [], lim = limit || 10;
+  const push = (u) => {
+    if (!u || urls.length >= lim) return;
+    u = String(u).trim().replace(/^<|>$/g, '');
+    if (/^(data|blob|javascript):/i.test(u)) return;
+    const abs = _sstvImgResolve(u, baseUrl);
+    if (!/^https?:\/\//i.test(abs)) return;
+    if (/favicon|sprite|1x1|pixel\.|tracking/i.test(abs)) return;
+    if (urls.indexOf(abs) < 0) urls.push(abs);
+  };
+  let m;
+  const reImg = /<img[^>]+src=["']([^"']+)["']/gi;
+  while ((m = reImg.exec(src))) push(m[1]);
+  const reSrcset = /(?:srcset|data-srcset)=["']([^"']+)["']/gi;
+  while ((m = reSrcset.exec(src))) { const first = String(m[1]).split(',')[0].trim().split(/\s+/)[0]; push(first); }
+  const reSource = /<source[^>]+src=["']([^"']+)["']/gi;
+  while ((m = reSource.exec(src))) push(m[1]);
+  if (!urls.length) {
+    const reBare = /(https?:\/\/[^\s)"']+\.(?:jpg|jpeg|png|gif|webp|avif)(?:\?[^\s)"']*)?)/gi;
+    while ((m = reBare.exec(src))) push(m[1]);
+  }
+  return urls;
+}
+async function _sstvImgSendPageImages(rawHtml, hostname, statusFn, baseUrl) {
+  if (!window._acnetSstvImgOpt) { addMsg('sys', '📷 SSTV images: relay option is off — skipping'); return; }
+  if (!window._relayClientSstvOk) { addMsg('sys', '📷 SSTV images: client did not advertise SSTV (turn 📷 SSTV IMG on at both ends) — skipping'); return; }
+  const allUrls = _extractImageUrls(rawHtml, 1000, baseUrl);
+  const urls = allUrls.slice(0, 10);
+  if (!urls.length) {
+    addMsg('sys', '📷 SSTV images: no page images found in HTML');
+    // V2.3-18: tell the client explicitly so it renders held text now
+    // instead of waiting out the hold safety timeout.
+    try { await transmit('SSTVIMG:0', false); } catch (_) {}
+    return;
+  }
+  if (allUrls.length > urls.length) addMsg('sys', '📷 SSTV images: page had ' + allUrls.length + ' images — sending first 10 (~37s each)');
+  const mode = R36_SSTV_MODES.robot36, SR = 44100;
+  if (!_eCtx) _eCtx = new AudioContext({ sampleRate: SR });
+  if (_eCtx.state === 'suspended') { try { await _eCtx.resume(); } catch (_) {} }
+  const frames = [];
+  for (const u of urls) {
+    try {
+      addMsg('sys', '📷 SSTV fetching image: ' + u.slice(0, 70) + '…');
+      // V2.3-21: tryFetch returns a text-only synthetic response — it has
+      // .text() but NO .blob()/.arrayBuffer(), so resp.blob() always threw
+      // "resp.blob is not a function" and no Robot36 was ever sent (this is
+      // the V2.3-7 bug, lost in the V2.3-3 restart). Use native fetch, which
+      // returns a real Response with .blob(): direct first, then the weserv
+      // proxy (320x240, cover, PNG) when the host blocks CORS.
+      let resp = null;
+      try { const _r = await fetch(u, { method: 'GET' }); if (_r && _r.ok) resp = _r; } catch (_) { resp = null; }
+      if (!resp) {
+        try {
+          const _proxy = 'https://images.weserv.nl/?url=' + encodeURIComponent(u) + '&w=320&h=240&fit=cover&output=png';
+          const _pr = await fetch(_proxy, { method: 'GET' });
+          if (_pr && _pr.ok) resp = _pr;
+        } catch (_) { resp = null; }
+      }
+      if (!resp) throw new Error('image fetch failed (direct + weserv)');
+      const blob = await resp.blob();
+      const bmp = await createImageBitmap(blob);
+      const off = document.createElement('canvas'); off.width = mode.width; off.height = mode.height;
+      const octx = off.getContext('2d');
+      octx.fillStyle = '#000'; octx.fillRect(0, 0, mode.width, mode.height);
+      const sc = Math.max(mode.width / bmp.width, mode.height / bmp.height);
+      const dw = bmp.width * sc, dh = bmp.height * sc;
+      octx.drawImage(bmp, (mode.width - dw) / 2, (mode.height - dh) / 2, dw, dh);
+      try { bmp.close(); } catch (_) {}
+      const samples = R36_buildTransmission(octx.getImageData(0, 0, mode.width, mode.height), mode, SR);
+      frames.push(samples);
+      addMsg('sys', '📷 SSTV image ready: ' + (samples.length / SR).toFixed(0) + 's Robot 36');
+    } catch (e) { addMsg('sys', '📷 SSTV image skipped: ' + String(e && e.message || e).slice(0, 90)); }
+  }
+  if (!frames.length) { addMsg('sys', '📷 SSTV images: none could be fetched'); return; }
+  addMsg('sys', '📷 SSTV announcing ' + frames.length + ' image(s) to client…');
+  try { await transmit('SSTVIMG:' + frames.length, false); } catch (_) {}
+  // V2.3-20: give the client time to arm its Robot36 receiver before the audio
+  // starts — a fresh mic setup can take seconds (audio pipeline flapping), and
+  // 2500 ms was not enough to catch the VIS header.
+  await new Promise(res => setSafeTimeout(res, 8000));
+  for (let i = 0; i < frames.length; i++) {
+    try {
+      if (statusFn) statusFn('📷', 'SSTV image ' + (i + 1) + '/' + frames.length + '…', '#ffaa00');
+      const buf = _eCtx.createBuffer(1, frames[i].length, SR);
+      buf.getChannelData(0).set(frames[i]);
+      const bsrc = _eCtx.createBufferSource(); bsrc.buffer = buf;
+      const g = _eCtx.createGain(); g.gain.value = 0.9;
+      bsrc.connect(g); g.connect(_eCtx.destination);
+      addMsg('sys', '📷 SSTV playing image ' + (i + 1) + '/' + frames.length + ' (' + (frames[i].length / SR).toFixed(0) + 's)…');
+      await new Promise(res => { bsrc.onended = res; try { bsrc.start(); } catch (e) { res(); } });
+      if (i + 1 < frames.length) await new Promise(res => setSafeTimeout(res, 1500));
+    } catch (e) { addMsg('sys', '📷 SSTV play error: ' + String(e && e.message || e).slice(0, 80)); }
+  }
+  addMsg('sys', '📷 SSTV images done: ' + frames.length + '/' + urls.length + ' sent');
+}
+
+// [V2.3-29] Client-driven image request for Fountain transfers.
+// The client sends IMAGES-REQ only after it has assembled the page (hold
+// path), so the relay no longer pushes Robot36 before the client is ready
+// (the V2.3-28 Fountain bug: the spray returns fast, the SSTVIMG announce +
+// Robot36 played before the client had the page / armed its SSTV RX, so the
+// announce was missed and no images loaded). The relay answers with the
+// retained page. Dedupe: one image send per page.
+async function _handleImagesReq() {
+  try {
+    const _p = window._relayLastPageForImages;
+    if (!_p || !_p.raw || !_p.url) { addMsg('sys', '📷 [V2.3-29] IMAGES-REQ received but no retained page — ignoring'); return; }
+    if (window._relayImagesSentFor === _p.url) { addMsg('sys', '📷 [V2.3-29] IMAGES-REQ duplicate for ' + String(_p.url).slice(0, 60) + ' — images already sent, ignoring'); return; }
+    if (!window._acnetSstvImgOpt) { addMsg('sys', '📷 [V2.3-29] IMAGES-REQ received but relay SSTV IMG is off — ignoring'); return; }
+    if (!window._relayClientSstvOk) { addMsg('sys', '📷 [V2.3-29] IMAGES-REQ received but client did not advertise SSTV — ignoring'); return; }
+    addMsg('sys', '📷 [V2.3-29] IMAGES-REQ received — sending page images for ' + String(_p.url).slice(0, 60));
+    window._relayImagesSentFor = _p.url;
+    // [V2.3-38] DTMF announce delay: the relay decodes the IMAGES-REQ as the
+    // client's TX ends, but the client's post-TX mute tail is still running
+    // (DTMF 700 ms after TX-complete, FSK echo gate 1000 ms), so an announce
+    // sent immediately starts inside the mute. The DTMF receiver only starts
+    // collecting on the full 7-symbol '*#*#*#*' START sequence — a clipped
+    // start is never recovered, and the client logs nothing at all (device
+    // 2026-11-13, DTMF: the announce started 0.15 s after the client's TX
+    // ended, inside its mute, so the receiver never saw the START and the
+    // announce was missed entirely; the retry then covered the Robot36 VIS).
+    // Wait 2000 ms after receipt on slow modems so the mute has lifted and
+    // the announce preamble arrives clean. Gated on the announce airtime so
+    // CYRINX/GGwave (airtime 0) keep zero delay and their timing is unchanged.
+    if (typeof _fountainFrameAirMs === 'function' && _fountainFrameAirMs('SSTVIMG:10') > 0) {
+      await new Promise(res => setSafeTimeout(res, 2000));
+    }
+    await window.ACNET_sstvImg.sendPageImages(_p.raw, _p.hostname, null, _p.url);
+  } catch (e) { addMsg('sys', '📷 [V2.3-29] IMAGES-REQ handling error: ' + String(e && e.message || e).slice(0, 100)); }
+}
+
+function _sstvImgGalleryDoc() {
+  try {
+    const vp = document.getElementById('renderedPage');
+    if (!vp) return null;
+    const iframe = vp.querySelector('iframe[data-acnet-iframe]');
+    if (iframe) {
+      const idoc = iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document);
+      if (idoc && idoc.body) return idoc;
+    }
+  } catch (_) {}
+  return null;
+}
+function _sstvImgGalleryEl() {
+  const idoc = _sstvImgGalleryDoc();
+  if (idoc) {
+    let gal = idoc.getElementById('sstvImgGallery');
+    if (!gal) {
+      gal = idoc.createElement('div'); gal.id = 'sstvImgGallery';
+      gal.setAttribute('style', 'border-top:2px solid #0a0;margin:12px 0;padding:8px;background:#f6fff6');
+      gal.innerHTML = '<div style="font-weight:bold;margin-bottom:6px">📷 Page images <span style="font-weight:normal;font-size:12px;color:#666"></span></div><div data-gal style="display:flex;flex-wrap:wrap;gap:8px"></div>';
+      idoc.body.appendChild(gal);
+    }
+    return gal;
+  }
+  const vp = document.getElementById('renderedPage');
+  if (!vp) return null;
+  let gal = document.getElementById('sstvImgGallery');
+  if (!gal) {
+    gal = document.createElement('div'); gal.id = 'sstvImgGallery';
+    gal.setAttribute('style', 'border-top:2px solid #0a0;margin:12px 0;padding:8px;background:#f6fff6');
+    gal.innerHTML = '<div style="font-weight:bold;margin-bottom:6px">📷 Page images <span style="font-weight:normal;font-size:12px;color:#666"></span></div><div data-gal style="display:flex;flex-wrap:wrap;gap:8px"></div>';
+    vp.appendChild(gal);
+  }
+  return gal;
+}
+function _sstvImgGallery(rgba, w, h, got, expect) {
+  try {
+    const gal = _sstvImgGalleryEl();
+    if (!gal) return;
+    const grid = gal.querySelector('[data-gal]');
+    const label = gal.querySelector('span');
+    if (label) label.textContent = 'via Robot 36 SSTV (' + got + '/' + expect + ') — at the bottom of the page';
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d').putImageData(new ImageData(rgba, w, h), 0, 0);
+    const img = document.createElement('img');
+    img.src = c.toDataURL('image/png');
+    img.alt = 'SSTV page image ' + got;
+    img.setAttribute('style', 'max-width:320px;border:1px solid #888;background:#000');
+    if (grid) grid.appendChild(img);
+    addMsg('sys', '📷 SSTV page image ' + got + '/' + expect + ' decoded');
+  } catch (_) {}
+}
+let _sstvImgRxSt = null;
+async function _sstvImgAutoRx(expect) {
+  if (!window._acnetSstvImgOpt) return;
+  if (_sstvImgRxSt) {
+    // [V2.3-30] Already armed (by the IMAGES-REQ send) — refine the expected
+    // count to the announced n instead of starting a second receiver, so
+    // cleanup fires after the right number of images. Reset the per-image
+    // timeout to match the refined count.
+    var _refSt = _sstvImgRxSt;
+    var _refN = Math.min(10, Math.max(1, Number(expect) || 1));
+    _refSt.expect = _refN;
+    addMsg('sys', '📷 [V2.3-30] SSTV RX already armed — expecting ' + _refN + ' image(s)');
+    try { if (_refSt.timer) clearTimeout(_refSt.timer); } catch (_) {}
+    _refSt.timer = setSafeTimeout(function() {
+      if (_sstvImgRxSt === _refSt) { addMsg('sys', '📷 SSTV image RX timeout — ' + _refSt.got + '/' + _refSt.expect + ' received'); if (typeof _refSt._cleanup === 'function') _refSt._cleanup(); }
+    }, _refN * 55000);
+    return;
+  }
+  const st = _sstvImgRxSt = { expect, got: 0, stop: false };
+  const cleanup = () => {
+    if (_sstvImgRxSt !== st) return;
+    _sstvImgRxSt = null; st.stop = true;
+    try { st.timer && clearTimeout(st.timer); } catch (_) {}
+    try { st.proc && st.proc.disconnect(); } catch (_) {}
+    try { st.mic && st.mic.disconnect(); } catch (_) {}
+    try { st.stream && st.stream.getTracks().forEach(t => t.stop()); } catch (_) {}
+    try { st.ctx && st.ctx.close(); } catch (_) {}
+    addMsg('sys', '📷 SSTV image RX finished — ' + st.got + '/' + st.expect + ' received');
+    // V2.3-18: image-first — the image flow is done, so render the held page
+    // text now (it renders after the images, so it cannot be wiped by them).
+    try { if (typeof _acnetRenderHeldPage === 'function') _acnetRenderHeldPage(); } catch (_) {}
+  };
+  st._cleanup = cleanup; // [V2.3-30] lets the announce-refine path reset the RX timeout
+  try {
+    // V2.3-20: reuse the modem's mic stream when it is already live. A fresh
+    // getUserMedia can fail/hang while the modem holds the mic (audio pipeline
+    // flapping), and the relay only waits a few seconds after the announce
+    // before the Robot36 audio starts. rxStream is in scope here (main-IIFE
+    // level, like duplexActive). Clone it so stopping our tracks in cleanup
+    // never stops the modem's own stream; the browser resamples the 44.1 kHz
+    // clone into this 11025 Hz context automatically.
+    let stream = null, _micSrc = 'fresh';
+    try {
+      if (typeof rxStream !== 'undefined' && rxStream && rxStream.getAudioTracks) {
+        const _live = rxStream.getAudioTracks().filter(function (tr) { return tr && tr.readyState === 'live'; });
+        if (_live.length > 0) { stream = rxStream.clone(); _micSrc = 'modem'; }
+      }
+    } catch (_) { stream = null; }
+    if (!stream) {
+      // Fallback: fresh mic, with one retry — the first call can throw while
+      // the audio pipeline is restarting.
+      const _gumOpts = { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } };
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(_gumOpts);
+      } catch (e1) {
+        await new Promise(function (r) { setSafeTimeout(r, 1500); });
+        stream = await navigator.mediaDevices.getUserMedia(_gumOpts);
+      }
+    }
+    if (_sstvImgRxSt !== st) { try { stream.getTracks().forEach(t => t.stop()); } catch (_) {} return; }
+    addMsg('sys', '📷 SSTV image RX mic: using ' + (_micSrc === 'modem' ? 'modem mic stream' : 'fresh mic stream'));
+    const ctx = new AudioContext({ sampleRate: 11025 });
+    const mic = ctx.createMediaStreamSource(stream);
+    const proc = ctx.createScriptProcessor(2048, 1, 1);
+    mic.connect(proc); proc.connect(ctx.destination);
+    Object.assign(st, { ctx, mic, proc, stream });
+    const armCore = () => {
+      const demod = new R36_Demod(ctx.sampleRate);
+      const core = new R36_Core(demod.rate);
+      st.demod = demod; st.core = core;
+      core.onDone = () => {
+        if (_sstvImgRxSt !== st || st.stop) return;
+        st.got++;
+        _sstvImgGallery(core.rgba, core.mode.width, core.mode.height, st.got, st.expect);
+        if (st.got >= st.expect) cleanup(); else armCore();
+      };
+      // [V2.3-37] VIS safety net: a decoded Robot36 VIS header means the
+      // relay's image audio has arrived — cancel any pending IMAGES-REQ
+      // retry so its TX cannot deafen the client mid-image (device
+      // 2026-11-13, TTY300: retry #2 TX covered the Robot36 VIS, retry #3
+      // cut a hole mid-image). Uses the existing R36_Core onMode hook.
+      core.onMode = () => {
+        try { window._acnetImagesReqAnnounced = true; if (window._acnetImagesReqRetryTimer) { clearTimeout(window._acnetImagesReqRetryTimer); window._acnetImagesReqRetryTimer = null; } } catch (_) {}
+      };
+    };
+    armCore();
+    proc.onaudioprocess = e => {
+      if (_sstvImgRxSt !== st || st.stop || !st.demod || !st.core) return;
+      const b = e.inputBuffer.getChannelData(0);
+      st.demod.process(b, (f, w) => st.core.push(f, w));
+      st.core.step();
+    };
+    st.timer = setSafeTimeout(() => {
+      if (_sstvImgRxSt === st) { addMsg('sys', '📷 SSTV image RX timeout — ' + st.got + '/' + st.expect + ' received'); cleanup(); }
+    }, expect * 55000);
+    addMsg('sys', '📷 Listening for ' + expect + ' Robot 36 page image(s)…');
+  } catch (e) {
+    _sstvImgRxSt = null;
+    addMsg('sys', '📷 SSTV image RX mic error: ' + String(e && e.message || e).slice(0, 90));
+  }
+}
+window.ACNET_sstvImg = { sendPageImages: _sstvImgSendPageImages, autoRx: _sstvImgAutoRx, extractUrls: _extractImageUrls, handleImagesReq: _handleImagesReq };
+// Toggle wiring (session-only, default OFF) — button lives in the settings
+// panel at the bottom of the left-hand panel (cfg-strip, under the chat).
+const sstvImgBtn = document.getElementById('sstvImgBtn');
+function _sstvImgSetOpt(on) {
+  window._acnetSstvImgOpt = !!on;
+  if (sstvImgBtn) {
+    sstvImgBtn.textContent = on ? '📷 SSTV IMG ON' : '📷 SSTV IMG OFF';
+    sstvImgBtn.style.borderColor = on ? 'var(--g)' : '';
+    sstvImgBtn.style.color = on ? 'var(--g)' : '';
+  }
+}
+if (sstvImgBtn) sstvImgBtn.addEventListener('click', () => {
+  _sstvImgSetOpt(!window._acnetSstvImgOpt);
+  addMsg('sys', '📷 SSTV page images ' + (window._acnetSstvImgOpt ? 'ON — will complement browsing (Robot 36, images at the bottom of the page)' : 'OFF'));
+  try {
+    if (typeof transmit === 'function') {
+      transmit(window._acnetSstvImgOpt ? 'SSTV-ON' : 'SSTV-OFF', false).catch(() => {});
+      addMsg('sys', '📷 SSTV state broadcast: ' + (window._acnetSstvImgOpt ? 'SSTV-ON' : 'SSTV-OFF'));
+    }
+  } catch (_) {}
+});
+
+  // ── V2.3-23 Fountain toggle (mirrors SSTV-ON/OFF beacon pattern) ──
+  const fountainBtn = document.getElementById('fountainBtn');
+  function _fountainSetOpt(on) {
+    window._acnetFountainOpt = !!on;
+    if (fountainBtn) {
+      fountainBtn.textContent = window._acnetFountainOpt ? '⛲ Fountain ON' : '⛲ Fountain OFF';
+      fountainBtn.style.background = window._acnetFountainOpt ? '#004d26' : '';
+      fountainBtn.style.color = window._acnetFountainOpt ? '#00ff88' : '';
+    }
+  }
+  if (fountainBtn) fountainBtn.addEventListener('click', () => {
+    try {
+      _fountainSetOpt(!window._acnetFountainOpt);
+      addMsg('sys', '⛲ [V2.3-23] Fountain ' + (window._acnetFountainOpt ? 'ON — spray + consolidated NAKL (both ends must be on)' : 'OFF'));
+      transmit(window._acnetFountainOpt ? 'FOUNTAIN-ON' : 'FOUNTAIN-OFF', false).catch(() => {});
+      addMsg('sys', '⛲ Fountain state broadcast: ' + (window._acnetFountainOpt ? 'FOUNTAIN-ON' : 'FOUNTAIN-OFF'));
+    } catch (_){}
+  });
 
 })(); // end SSTV
 
