@@ -7,7 +7,7 @@ ggwave © 2020 Georgi Gerganov (MIT); ggwave Reed-Solomon © 2015 Mike Lubinets
 (MIT); Ooura FFT © Takuya OOURA 1996-2001; pako © 2014-2017 Vitaly Puzrin and
 Andrei Tuputcyn (MIT, with zlib-licensed source portions); zlib © 1995-2026
 Jean-loup Gailly and Mark Adler; Emscripten runtime under MIT/NCSA terms.
-Orbitron and Share Tech Mono are loaded remotely under SIL OFL 1.1.
+The remote webfonts are NOT loaded in this global build (system fonts only; no remote font fetch).
 ACNET's CYRINX browser profile is documented below as clean-room JS informed by
 the Apache-2.0 dweekly/cyrinx project; upstream cyrinx_bulk source is not
 represented as bundled.
@@ -18,7 +18,7 @@ See ACKNOWLEDGEMENTS.md, NOTICE and THIRD_PARTY_LICENSES/ in the release.
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"/>
 <title>ACNET V2.3</title>
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
+/* GLOBAL BUILD: remote Google Fonts removed — system font stacks only, so the page loads and chats with zero network. */
 
 :root {
   --bg:#020209; --panel:#06060f; --card:#0a0a18; --border:#141430; --border2:#1e2050;
@@ -28,8 +28,8 @@ See ACKNOWLEDGEMENTS.md, NOTICE and THIRD_PARTY_LICENSES/ in the release.
   --r:#ff2255; --r2:#cc0033; --r3:#001a10;
   --m:#cc44ff; --m2:#8822cc;
   --dim:#1e3040; --txt:#6a8a9a; --txt2:#b0c8d8;
-  --mono:'Share Tech Mono','Courier New',monospace;
-  --hud:'Orbitron',sans-serif;
+  --mono:ui-monospace,'SF Mono','Cascadia Mono','Courier New',monospace;
+  --hud:ui-sans-serif,system-ui,'Segoe UI',Arial,sans-serif;
 }
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden;background:var(--bg)}
@@ -972,6 +972,7 @@ else if (typeof exports === 'object')
             <option value="dtmf">DTMF (telephone)</option>
             <option value="tty300">TTY (fast)</option>
             <option value="cyrinx">CYRINX (fastest)</option>
+            <option value="bell202">Bell 202 (1200 baud)</option>
             <option value="ggwave">GGwave (best)</option>
           </select>
         </div>
@@ -1083,6 +1084,14 @@ else if (typeof exports === 'object')
           <span class="cs-lbl">Fountain</span>
           <button class="cs-btn" id="fountainBtn" title="OPTIONAL: spray all chunks back-to-back, one consolidated NAKL at the end for missing chunks — like Interacousta. Off by default, both ends must be on.">⛲ Fountain OFF</button>
           <span style="font-size:.55rem;color:var(--dim)">spray + end-NAKL</span>
+        </div>
+        <!-- ── BELL 202: classic AFSK 1200 baud · mark 1200 Hz / space 2200 Hz.
+             From the uploaded interacousta.html. Both peers must select
+             Bell 202 in the modem selector above. Lives in the modem panel
+             cfg-strip, after Fountain. No new tab. ── -->
+        <div class="cs-row" id="rowBell202" style="display:none">
+          <span class="cs-lbl">Bell 202</span>
+          <span class="cs-v" id="bell202StatusV" style="flex:1;width:auto;text-align:left;color:var(--b)">Bell 202 · 1200 baud · not tested</span>
         </div>
       </div>
     </div>
@@ -1220,7 +1229,11 @@ else if (typeof exports === 'object')
 <div class="vp-pane" id="vp-ham"><div class="ham-app"><div class="ham-wrap"><div class="ham-card"><div class="ham-title">⚖ ACNET HAM MODE</div><p class="ham-sub">Loading amateur-radio compliance gate…</p></div></div></div></div>
 <div class="vp-pane" id="vp-publicmail"><div class="publicmail-app"><div class="publicmail-hdr"><div class="publicmail-title">📮 public.mail</div><div class="publicmail-sub">HAM clear-text public messaging loading…</div></div><div class="publicmail-wrap"><div class="publicmail-card"><h3>Loading</h3><p>Preparing public.mail HAM retrofit…</p></div></div></div></div>
 <div class="vp-pane" id="vp-hell">
-<div class="app">
+  <div style="display:flex;gap:3px;padding:8px 16px 0;flex-shrink:0">
+    <button class="mode-tab active" id="hell-mode-hell" onclick="window.hellVideoMode('hell')">HELL</button>
+    <button class="mode-tab" id="hell-mode-tape" onclick="window.hellVideoMode('tape')">TAPE</button>
+  </div>
+<div class="app" id="hell-orig-wrap">
 <div class="header">
   <div class="brand">HELL<span>SCHREIBER</span></div>
   <div class="mode-tabs">
@@ -1343,7 +1356,171 @@ else if (typeof exports === 'object')
 </div>
 <div class="status-bar"><div>MODE:<span id="hell-status-mode">TX</span></div><div>COL:<span id="hell-status-col">--</span>/<span id="hell-status-cols">--</span></div><div>ROW:<span id="hell-status-row">--</span>/<span id="hell-status-rows">--</span></div><div>FREQ:<span id="hell-status-freq">---</span></div><div>FPS:<span id="hell-status-fps">--</span></div><div>ST:<span id="hell-status-state">IDLE</span></div></div>
 </div>
+<div id="tape-hell-wrap" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
+<div class="app">
+
+<div class="header">
+  <div class="brand">TAPE<span> · FM + HELL</span></div>
+  <div class="mode-tabs">
+    <button class="mode-tab active" id="tape-tab-tx" onclick="window.tapeSetMode('tx')">TRANSMIT</button>
+    <button class="mode-tab" id="tape-tab-rx" onclick="window.tapeSetMode('rx')">RECEIVE</button>
+  </div>
+  <div class="status-leds">
+    <div class="led-group"><div class="led" id="tape-led-tx"></div><span class="led-label">TX</span></div>
+    <div class="led-group"><div class="led" id="tape-led-rx"></div><span class="led-label">RX</span></div>
+    <div class="led-group"><div class="led" id="tape-led-sync"></div><span class="led-label">SYNC</span></div>
+  </div>
+</div>
+
+<!-- TX PANEL -->
+<div class="main" id="tape-panel-tx">
+  <div class="panel">
+    <div class="panel-header"><span>Video Source</span><span id="tape-tx-res-display">120x90</span></div>
+    <div class="panel-body">
+      <div class="canvas-wrap">
+        <div class="start-overlay" id="tape-tx-start-overlay">
+          <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:var(--steel)">Camera / File</div>
+          <button class="btn" onclick="window.tapeStartCamera()">START CAMERA</button>
+          <button class="btn" onclick="window.tapeClickVideoFile()">LOAD VIDEO</button>
+        </div>
+        <video id="tape-video" autoplay playsinline muted></video>
+      </div>
+      <div class="canvas-wrap" id="tape-tx-preview-wrap">
+        <span class="canvas-label">TX Preview</span>
+        <canvas id="tape-tx-preview"></canvas>
+      </div>
     </div>
+  </div>
+  <div class="panel">
+    <div class="panel-header"><span>Output Spectrum</span><span id="tape-tx-freq-display">---</span></div>
+    <div class="panel-body">
+      <div class="canvas-wrap" style="background:#1A1A1A"><span class="canvas-label">Spectrum</span><canvas id="tape-tx-spectrum"></canvas></div>
+      <div class="canvas-wrap" style="background:#1A1A1A"><span class="canvas-label">Waterfall</span><canvas id="tape-tx-waterfall"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- RX PANEL -->
+<div class="main hidden" id="tape-panel-rx">
+  <div class="panel">
+    <div class="panel-header"><span>Reconstructed Image</span><span id="tape-rx-res-display">---</span></div>
+    <div class="panel-body">
+      <div class="canvas-wrap scanlines vignette" id="tape-rx-canvas-wrap">
+        <div class="start-overlay" id="tape-rx-start-overlay">
+          <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:var(--steel)" id="tape-rx-start-label">Microphone Required</div>
+          <button class="btn" onclick="window.tapeStartRXInput()">START INPUT</button>
+        </div>
+        <span class="canvas-label">Received</span><canvas id="tape-rx-canvas"></canvas>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:2px">
+        <span style="font-size:9px;text-transform:uppercase;color:var(--steel)">Signal</span>
+        <div class="meter" style="flex:1;height:14px"><div class="meter-fill" id="tape-rx-signal-meter" style="width:0%"></div></div>
+        <span class="control-value" id="tape-rx-signal-val" style="min-width:32px">0%</span>
+      </div>
+      <div class="btn-row">
+        <button class="btn" onclick="window.tapeClearReceived()">CLEAR</button>
+        <button class="btn" onclick="window.tapeForceSync()">FORCE SYNC</button>
+        <button class="btn" onclick="window.tapeAutoCalibrate()">CALIBRATE</button>
+      </div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-header"><span>Input Analysis</span><span id="tape-rx-freq-display">---</span></div>
+    <div class="panel-body">
+      <div class="canvas-wrap" style="background:#1A1A1A"><span class="canvas-label">Spectrum</span><canvas id="tape-rx-spectrum"></canvas></div>
+      <div class="canvas-wrap" style="background:#1A1A1A"><span class="canvas-label">Waterfall</span><canvas id="tape-rx-waterfall"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- TX CONTROLS -->
+<div class="controls" id="tape-controls-tx">
+  <div class="controls-grid">
+    <div class="control-row"><span class="control-label">Mode</span><select id="tape-tx-mode" onchange="window.tapeUpdateTXMode()"><option value="fm" selected>FM · grayscale (tape)</option><option value="hell">Hell · 1-bit tones</option></select></div>
+    <div class="control-row"><span class="control-label">Resolution</span><select id="tape-tx-res" onchange="window.tapeUpdateTXRes();window.tapeUpdateEstFPS()"><option value="20,15">20x15 (FAST)</option><option value="40,30">40x30</option><option value="80,60">80x60</option><option value="120,90" selected>120x90</option><option value="160,120">160x120</option></select></div>
+    <div class="control-row" id="tape-row-pxrate"><span class="control-label">Px / sec</span><input type="range" id="tape-tx-pxrate" min="8000" max="28000" step="1000" value="22000" oninput="window.tapeUpdateLabel('tape-tx-pxrate','tape-tx-pxrate-val','');window.tapeUpdateEstFPS()"><span class="control-value" id="tape-tx-pxrate-val">22000</span></div>
+    <div class="control-row hidden" id="tape-row-linetime"><span class="control-label">Line Ms</span><input type="range" id="tape-tx-linetime" min="10" max="50" value="15" oninput="window.tapeUpdateLabel('tape-tx-linetime','tape-tx-linetime-val','ms');window.tapeUpdateEstFPS()"><span class="control-value" id="tape-tx-linetime-val">15ms</span></div>
+    <div class="control-row"><span class="control-label">Sync Ms</span><input type="range" id="tape-tx-syncms" min="20" max="100" value="40" oninput="window.tapeUpdateLabel('tape-tx-syncms','tape-tx-syncms-val','ms');window.tapeUpdateEstFPS()"><span class="control-value" id="tape-tx-syncms-val">40ms</span></div>
+    <div class="control-row"><span class="control-label">Min Hz</span><span class="control-value" id="tape-tx-minfreq-display">---</span></div>
+    <div class="control-row"><span class="control-label">Max Hz</span><span class="control-value" id="tape-tx-maxfreq-display">---</span></div>
+    <div class="control-row"><span class="control-label">Sync Hz</span><span class="control-value" id="tape-tx-synchz-display">1000</span></div>
+    <div class="control-row"><span class="control-label">Band top</span><span class="control-value" id="tape-tx-band-display">---</span></div>
+    <div class="control-row"><span class="control-label">Dither</span><select id="tape-tx-dither"><option value="none">None</option><option value="threshold" selected>Threshold</option><option value="bayer2">Bayer2</option><option value="bayer4">Bayer4</option><option value="floyd">Floyd</option></select></div>
+    <div class="control-row"><span class="control-label">Audio</span><div class="toggle on" id="tape-tx-audio-toggle" onclick="window.tapeToggleTXAudio()"></div></div>
+    <div class="control-row"><span class="control-label">Est FPS</span><span class="control-value" id="tape-tx-est-fps">--</span></div>
+    <div class="control-row">
+      <button class="btn" id="tape-btn-tx-run" onclick="window.tapeToggleTX()">START TX</button>
+      <button class="btn" onclick="window.tapeSetTurbo()">TURBO</button>
+      <button class="btn" onclick="window.tapeClickVideoFile()">LOAD VIDEO</button>
+      <button class="btn" onclick="window.tapeStartCamera()">USE CAMERA</button>
+    </div>
+    <div class="control-row">
+      <button class="btn" id="tape-btn-wav-rec" onclick="window.tapeToggleWavRecord()">● REC WAV</button>
+      <span class="control-value" id="tape-wav-rec-status" style="text-align:left">not recording</span>
+    </div>
+    <div class="control-row"><span class="control-label">Source</span><span class="control-value" id="tape-tx-source-name" style="text-align:left">None</span></div>
+  </div>
+</div>
+<input type="file" id="tape-video-file-input" accept="video/*" style="display:none" onchange="window.tapeOnVideoFileSelected(event)">
+<input type="file" id="tape-wav-file-input" accept=".wav,audio/wav,audio/*" style="display:none" onchange="window.tapeOnWavFileSelected(event)">
+
+<!-- RX CONTROLS -->
+<div class="controls hidden" id="tape-controls-rx">
+  <div class="controls-grid">
+    <div class="control-row"><span class="control-label">Input</span><select id="tape-rx-source" onchange="window.tapeUpdateRXSource()"><option value="mic" selected>Microphone / line-in</option><option value="loopback">Loopback (this page TX)</option><option value="wav">WAV file</option></select></div>
+    <div class="control-row"><span class="control-label">Sens</span><input type="range" id="tape-rx-sens" min="1" max="100" value="20" oninput="window.tapeUpdateLabel('tape-rx-sens','tape-rx-sens-val','%')"><span class="control-value" id="tape-rx-sens-val">20%</span></div>
+    <div class="control-row"><span class="control-label">Gate</span><input type="range" id="tape-rx-noise" min="0" max="50" value="5" oninput="window.tapeUpdateLabel('tape-rx-noise','tape-rx-noise-val','%')"><span class="control-value" id="tape-rx-noise-val">5%</span></div>
+    <div class="control-row"><span class="control-label">AutoSync</span><div class="toggle on" id="tape-rx-autosync-toggle" onclick="window.tapeToggleRXAutoSync()"></div></div>
+    <div class="control-row"><span class="control-label">Dither</span><select id="tape-rx-dither"><option value="none" selected>None</option><option value="threshold">Threshold</option><option value="bayer2">Bayer2</option><option value="bayer4">Bayer4</option></select></div>
+    <div class="control-row"><span class="control-label">Scanlines</span><div class="toggle on" id="tape-rx-scanlines-toggle" onclick="window.tapeToggleRXScanlines()"></div></div>
+    <div class="control-row"><span class="control-label">Grid</span><div class="toggle" id="tape-rx-grid-toggle" onclick="window.tapeToggleRXGrid()"></div></div>
+    <div class="control-row"><span class="control-label">Vignette</span><div class="toggle on" id="tape-rx-vignette-toggle" onclick="window.tapeToggleRXVignette()"></div></div>
+    <div class="control-row"><span class="control-label">Subcarriers</span><span class="control-value" id="tape-rx-subcarriers">--</span></div>
+    <div class="control-row"><button class="btn" id="tape-btn-rx-run" onclick="window.tapeToggleRX()">START RX</button></div>
+    <div class="control-row"><button class="btn" onclick="window.tapeClickWavFile()">OPEN WAV</button><span class="control-value" id="tape-wav-status" style="text-align:left">no file</span></div>
+  </div>
+</div>
+
+<!-- TAPE GUIDE -->
+<div class="controls" id="tape-help" style="margin-bottom:10px">
+<details>
+<summary style="font-size:10px;text-transform:uppercase;letter-spacing:0.06em;cursor:pointer">Tape guide — how this works</summary>
+<div style="font-size:10px;line-height:1.7;color:var(--steel);padding-top:6px">
+<b>FM mode (default, recommended for tape):</b> brightness becomes frequency across most of the sound-card band, one pixel after another, with a 1000 Hz sync tone before each frame. Grayscale survives tape far better than on/off tones.<br>
+<b>Hell mode:</b> the original parallel tones, widened to fill the band. 1-bit dithered pictures only. 160x120 in Hell needs a 96 kHz card; in FM it works at any rate.<br>
+<b>Band:</b> the top of the band is 0.46 × the <i>actual</i> sample rate of your sound card (48 kHz → ~22 kHz, 96 kHz → ~44 kHz), shown live above. FM frequencies are bench-tuning starting points, not factory settings — if your deck rolls off the top, lower the white frequency by ear.<br>
+<b>Peak, at 48 kHz:</b> ~22,000 pixels a second — 120x90 at ~1.9 fps, 80x60 at ~3.8 fps. Slower px/sec (slider) = cleaner picture; faster = more motion, softer edges. A single-pixel checkerboard is beyond the channel — smooth pictures decode near-perfectly.<br>
+<b>Frame marker:</b> each frame starts with 5 ms of silence, then the sync tone. The silence is the marker the decoder locks onto, and it gives a tape deck a clean gap between frames.<br><b>Decoder:</b> the frame start is found from the raw audio itself (the silence-to-sync edge, sample-accurate), and Hell pictures are thresholded line by line (Otsu), so a bright line and a dark line each get their own threshold.<br>
+<b>To tape:</b> press ● REC WAV while transmitting, then play the .wav into any cassette deck (good CrO2 tape, Dolby off). To play back, capture the tape to a .wav and OPEN WAV here — the file carries its own settings. Or wire the deck straight in: deck line-out → mic/line-in, speaker out → deck line-in.<br>
+<b>Honest limit:</b> a cassette's own response tops out around 15–20 kHz, so the very top of the band may soften on tape even though the .wav keeps the full band. Live RX follows the TX mode selector on this page.
+</div>
+</details>
+</div>
+
+<div class="debug-bar" id="debug-bar">
+  <div><span class="dbg-label">SYNC:</span><span class="dbg-val" id="tape-dbg-sync">--</span></div>
+  <div><span class="dbg-label">PK:</span><span class="dbg-val" id="tape-dbg-peak">--</span></div>
+  <div><span class="dbg-label">EN:</span><span class="dbg-val" id="tape-dbg-energy">--</span></div>
+  <div><span class="dbg-label">NF:</span><span class="dbg-val" id="tape-dbg-noise">--</span></div>
+  <div><span class="dbg-label">THR:</span><span class="dbg-val" id="tape-dbg-thr">--</span></div>
+  <div><span class="dbg-label">EL:</span><span class="dbg-val" id="tape-dbg-elapsed">--</span></div>
+  <div><span class="dbg-label">ST:</span><span class="dbg-val" id="tape-dbg-state">--</span></div>
+</div>
+
+<div class="status-bar">
+  <div>MODE:<span id="tape-status-mode">TX</span></div>
+  <div>COL:<span id="tape-status-col">--</span>/<span id="tape-status-cols">--</span></div>
+  <div>ROW:<span id="tape-status-row">--</span>/<span id="tape-status-rows">--</span></div>
+  <div>FREQ:<span id="tape-status-freq">---</span></div>
+  <div>FPS:<span id="tape-status-fps">--</span></div>
+  <div>ST:<span id="tape-status-state">IDLE</span></div>
+</div>
+
+</div>
+</div>
+
+    </div>
+
   </div>
 
   <!-- ── SSTV Panel ── -->
@@ -2881,6 +3058,9 @@ function _effectivePayloadBps(mod = (typeof CFG !== 'undefined' && CFG ? CFG.mod
   if (_isTTYMode(mod)) return _ttyBaudForMode(mod) * TTY_DATA_BITS / (1 + TTY_DATA_BITS + TTY_STOP_BITS);
   if (mod === 'cyrinx') {
     try { return window.ACNET_CYRINX ? window.ACNET_CYRINX.nominalPayloadBps : 3000; } catch (_) { return 3000; }
+  }
+  if (mod === 'bell202') {
+    try { return window.ACNET_BELL202 ? window.ACNET_BELL202.nominalPayloadBps() : 790; } catch (_) { return 790; }
   }
   if (mod === 'ggwave') {
     try { return getGgwaveDataRate($('csGGwaveProto') ? parseInt($('csGGwaveProto').value) : 4) * 8; } catch (_) { return 128; }
@@ -5082,6 +5262,432 @@ const CyrinxModem = (() => {
 })();
 window.ACNET_CYRINX = CyrinxModem;
 
+/* ── ACNET BELL 202 ────────────────────────────────────────────────────────
+   Classic AFSK 1200 baud · MARK 1200 Hz / SPACE 2200 Hz, UART 8N1 framing,
+   CRC-16, 0x7E flags with 0x7D escaping, 240 lead bits.
+   Bell202 object extracted VERBATIM from the user's uploaded
+   interacousta.html (SHA-256 2fe6f71354435880343800a26796144bc4e9e0916cd1c81a9464a5e51eef8238;
+   Bell202 block SHA-256 f9d23e7345737a00fd1506ea05dccc9655f5e952f9369ed283a930e0649672bf).
+   It calls the in-scope ACNET crc16() — the same CCITT-FALSE algorithm
+   (poly 0x1021, init 0xFFFF) as Interacousta's own crc16 (SHA-256
+   919d2e9cfee220aab25b5c2717521a7839a44f02b9d62fc7454e7ce33527f7e5); the
+   harness proves it with crc16("123456789") = 0x29B1.
+   Both peers must select Bell 202 (csMod 'bell202'). Frames carry up to
+   512 B of text (wire frame capped at 690 B incl. CRC + escapes; the
+   decoder drops any buffer over 700 B). Decoded frames are delivered
+   through the shared onRxPacket hook — the same path every other modem's
+   decoded text takes into chat/relay/ACK handling. No Worker, no fetch,
+   no WebSocket, no new network requests. All internal.
+   Exposed: window.ACNET_BELL202 with encodeText, decode, pushDevice,
+   pushAppAudio, reset, forceRearm, isBusy, status, nominalPayloadBps,
+   frameMsForBytes, loopback, selfTest, applyNotch, crc16, render.
+   ─────────────────────────────────────────────────────────────────────── */
+(function () {
+  'use strict';
+const Bell202 = {
+  MARK: 1200,
+  SPACE: 2200,
+  BAUD: 1200,
+  MIN_AMP: 0.002,        
+  MAX_FRAME: 700,        
+  maxPayload: 160,
+  _rx: null,
+  stats: { frames: 0, badCrc: 0, framing: 0 },
+  onEvent: null,         
+
+  _pushUart(bits, byte) {
+    bits.push(0);
+    for (let i = 0; i < 8; i++) bits.push((byte >> i) & 1);
+    bits.push(1);
+  },
+
+  _wire(text) {
+    const raw = new TextEncoder().encode(String(text || ''));
+    const crc = crc16(raw);
+    const src = new Uint8Array(raw.length + 2);
+    src.set(raw);
+    src[raw.length] = (crc >> 8) & 0xFF;
+    src[raw.length + 1] = crc & 0xFF;
+    const out = [];
+    for (let i = 0; i < src.length; i++) {
+      const b = src[i];
+      if (b === 0x7E || b === 0x7D) out.push(0x7D, b ^ 0x20);
+      else out.push(b);
+    }
+    return out;
+  },
+
+  encode(text, sampleRate, leadBits) {
+    const sr = sampleRate || 48000;
+    const spb = sr / this.BAUD;
+    const body = this._wire(text);
+    const bits = [];
+    for (let i = 0; i < (leadBits || 240); i++) bits.push(1);                 
+    for (let i = 0; i < 8; i++) this._pushUart(bits, 0x55);     
+    for (let i = 0; i < 2; i++) this._pushUart(bits, 0x7E);     
+    for (let i = 0; i < body.length; i++) this._pushUart(bits, body[i]);
+    for (let i = 0; i < 2; i++) this._pushUart(bits, 0x7E);     
+    for (let i = 0; i < 24; i++) bits.push(1);                  
+
+    const total = Math.ceil(bits.length * spb);
+    const out = new Float32Array(total);
+    const TWO_PI = 2 * Math.PI;
+    let phase = 0, sample = 0;
+    for (let bi = 0; bi < bits.length; bi++) {
+      const w = TWO_PI * (bits[bi] ? this.MARK : this.SPACE) / sr;
+      const end = Math.min(total, Math.round((bi + 1) * spb));
+      while (sample < end) {
+        out[sample++] = 0.5 * Math.sin(phase);   
+        phase += w;
+        if (phase > TWO_PI) phase -= TWO_PI;
+      }
+    }
+    const fin = Math.min(64, out.length), fout = Math.min(128, out.length);
+    for (let i = 0; i < fin; i++) out[i] *= i / fin;
+    for (let i = 0; i < fout; i++) out[out.length - 1 - i] *= i / fout;
+    return out;
+  },
+
+  _bq(type, f0, Q, sr) {
+    const w0 = 2 * Math.PI * f0 / sr, c = Math.cos(w0), a = Math.sin(w0) / (2 * Q);
+    let b0, b1, b2;
+    if (type === 'hp') { b0 = (1 + c) / 2; b1 = -(1 + c); b2 = (1 + c) / 2; }
+    else { b0 = (1 - c) / 2; b1 = 1 - c; b2 = (1 - c) / 2; }
+    const a0 = 1 + a;
+    return { b0: b0 / a0, b1: b1 / a0, b2: b2 / a0, a1: (-2 * c) / a0, a2: (1 - a) / a0, x1: 0, x2: 0, y1: 0, y2: 0 };
+  },
+
+  _makeRx(sr) {
+    const spb = sr / this.BAUD;
+    const W = Math.max(8, Math.round(sr / (this.SPACE - this.MARK)));   
+    let hsize = 256; while (hsize < spb * 14) hsize <<= 1;
+    return {
+      sr, spb, W,
+      n: 0,
+      hp: this._bq('hp', 500, 0.7071, sr),
+      lp: this._bq('lp', Math.min(3600, sr * 0.45), 0.7071, sr),
+      pm: 0, ps: 0,
+      dm: 2 * Math.PI * this.MARK / sr, ds: 2 * Math.PI * this.SPACE / sr,
+      bMi: new Float64Array(W), bMq: new Float64Array(W), bSi: new Float64Array(W), bSq: new Float64Array(W),
+      bi: 0, aMi: 0, aMq: 0, aSi: 0, aSq: 0,
+      minE: Math.pow(W * this.MIN_AMP / 2, 2),
+      mRef: 0, sRef: 0,
+      decay: Math.exp(-1 / (sr * 1.5)),
+      prevD: 0, lastCross: 0,
+      hist: new Float32Array(hsize), hmask: hsize - 1,
+      hard: 1, state: 0, ref: 0, chkAt: 0, endAt: 0, chk: false,
+      noCarrier: 0,
+      inFrame: false, esc: false, buf: []
+    };
+  },
+
+  resetRx() { this._rx = null; },
+
+  _finish(r, frames) {
+    const b = r.buf;
+    if (b.length >= 3) {
+      const len = b.length - 2;
+      const payload = new Uint8Array(len);
+      for (let i = 0; i < len; i++) payload[i] = b[i];
+      const rx = (b[len] << 8) | b[len + 1];
+      if (crc16(payload) === rx) {
+        this.stats.frames++;
+        const text = new TextDecoder().decode(payload);
+        frames.push(text);
+        if (this.onEvent) { try { this.onEvent('frame', { bytes: len }); } catch (_) {} }
+      } else {
+        this.stats.badCrc++;
+        if (this.onEvent) { try { this.onEvent('badcrc', { bytes: len }); } catch (_) {} }
+      }
+    }
+  },
+
+  _onByte(r, byte, frames) {
+    if (byte === 0x7E) {
+      if (r.inFrame && r.buf.length) this._finish(r, frames);
+      r.buf.length = 0; r.esc = false; r.inFrame = true;
+      return;
+    }
+    if (!r.inFrame) return;
+    if (r.esc) { r.buf.push(byte ^ 0x20); r.esc = false; }
+    else if (byte === 0x7D) r.esc = true;
+    else r.buf.push(byte);
+    if (r.buf.length > this.MAX_FRAME) { r.buf.length = 0; r.inFrame = false; r.esc = false; }
+  },
+
+  _OFFS: [0, -0.1, 0.1, -0.2, 0.2, -0.3, 0.3, -0.4, 0.4],
+  _pick(r) {
+    const spb = r.spb;
+    let bestByte = -1, bestScore = -1;
+    for (let oi = 0; oi < this._OFFS.length; oi++) {
+      const off = this._OFFS[oi];
+      let ok = true, min = 9, byte = 0;
+      for (let kb = 0; kb < 10; kb++) {
+        const dv = r.hist[Math.round(r.ref + (kb + 0.5 + off) * spb) & r.hmask];
+        const bit = dv > 0 ? 1 : 0, a = dv < 0 ? -dv : dv;
+        if (a < min) min = a;
+        if (kb === 0) { if (bit !== 0) { ok = false; break; } }
+        else if (kb <= 8) byte |= bit << (kb - 1);
+        else if (bit !== 1) ok = false;
+      }
+      if (ok && min > bestScore + 0.03) { bestScore = min; bestByte = byte; }
+    }
+    return bestByte;
+  },
+
+  decode(samples, sampleRate) {
+    const sr = sampleRate || 48000;
+    if (!this._rx || this._rx.sr !== sr) this._rx = this._makeRx(sr);
+    const r = this._rx, W = r.W, spb = r.spb, hp = r.hp, lp = r.lp;
+    const TWO_PI = 2 * Math.PI;
+    const frames = [];
+
+    for (let i = 0; i < samples.length; i++) {
+      let x = samples[i], y;
+
+      y = hp.b0 * x + hp.b1 * hp.x1 + hp.b2 * hp.x2 - hp.a1 * hp.y1 - hp.a2 * hp.y2;
+      hp.x2 = hp.x1; hp.x1 = x; hp.y2 = hp.y1; hp.y1 = y; x = y;
+      y = lp.b0 * x + lp.b1 * lp.x1 + lp.b2 * lp.x2 - lp.a1 * lp.y1 - lp.a2 * lp.y2;
+      lp.x2 = lp.x1; lp.x1 = x; lp.y2 = lp.y1; lp.y1 = y; x = y;
+
+      const pMi = x * Math.cos(r.pm), pMq = x * Math.sin(r.pm);
+      const pSi = x * Math.cos(r.ps), pSq = x * Math.sin(r.ps);
+      r.pm += r.dm; if (r.pm > TWO_PI) r.pm -= TWO_PI;
+      r.ps += r.ds; if (r.ps > TWO_PI) r.ps -= TWO_PI;
+      const k = r.bi;
+      r.aMi += pMi - r.bMi[k]; r.bMi[k] = pMi;
+      r.aMq += pMq - r.bMq[k]; r.bMq[k] = pMq;
+      r.aSi += pSi - r.bSi[k]; r.bSi[k] = pSi;
+      r.aSq += pSq - r.bSq[k]; r.bSq[k] = pSq;
+      r.bi = (k + 1 === W) ? 0 : k + 1;
+      const n = ++r.n;
+      if (n < W) continue;
+
+      const mE = r.aMi * r.aMi + r.aMq * r.aMq;
+      const sE = r.aSi * r.aSi + r.aSq * r.aSq;
+
+      if (mE < r.minE && sE < r.minE) {                 
+        r.noCarrier++;
+        r.state = 0; r.hard = 1; r.prevD = 0;
+        if (r.noCarrier > spb * 6) { r.inFrame = false; r.buf.length = 0; r.esc = false; }
+        continue;
+      }
+      r.noCarrier = 0;
+
+      r.mRef = Math.max(r.mRef * r.decay, mE, r.minE);
+      r.sRef = Math.max(r.sRef * r.decay, sE, r.minE);
+      if (r.sRef < r.mRef / 30) r.sRef = r.mRef / 30;
+      if (r.mRef < r.sRef / 30) r.mRef = r.sRef / 30;
+      const mn = mE / r.mRef, sn = sE / r.sRef;
+      const d = (mn - sn) / (mn + sn + 1e-9);          
+
+      if (r.prevD >= 0 && d < 0) r.lastCross = n;
+      r.prevD = d;
+
+      r.hist[n & r.hmask] = d;
+
+      if (r.state === 0) {
+        if (r.hard === 1) {
+          if (d < -0.3) {                                 
+            r.hard = 0; r.state = 1; r.chk = false;
+            r.ref = r.lastCross;                          
+            r.chkAt = r.ref + 0.5 * spb;
+            r.endAt = r.ref + 9.95 * spb;
+          }
+        } else if (d > 0.3) r.hard = 1;
+      } else {
+        if (!r.chk && n >= r.chkAt) {                     
+          if (d > 0) { r.state = 0; r.hard = 1; continue; }
+          r.chk = true;
+        }
+        if (n >= r.endAt) {
+          const byte = this._pick(r);
+          if (byte >= 0) this._onByte(r, byte, frames);
+          else {
+            this.stats.framing++;
+            r.inFrame = false; r.buf.length = 0; r.esc = false;
+            if (this.onEvent) { try { this.onEvent('framing', {}); } catch (_) {} }
+          }
+          r.state = 0; r.hard = byte >= 0 ? 1 : (d > 0 ? 1 : 0);
+        }
+      }
+    }
+    return frames;
+  }
+};
+  var state = {
+    tag:'BELL202-1', txCount:0, rxCount:0, lastRxAt:0, lastResult:'—'
+  };
+  var _lastBadCrcAt = 0;
+  function el(id){ return document.getElementById(id); }
+  function log(msg){ try{ if(typeof addMsg==='function') addMsg('sys',msg); }catch(_){} }
+  Bell202.onEvent = function(kind, info){
+    if(kind==='badcrc'){
+      var t=Date.now();
+      if(t-_lastBadCrcAt>2500){ _lastBadCrcAt=t; log('Bell 202 · frame failed CRC ('+(info&&info.bytes||'?')+' B) — dropped'); }
+    }
+  };
+  function _rngStep(s){ return (Math.imul(s,1664525)+1013904223)>>>0; }
+  // Impairment for loopback, mirroring CYRINX _simImpair semantics
+  // (ppm clock resample, pre/post silence, echo, seeded noise, dc, hum,
+  // clip, gain) so the same CONDS dict is directly comparable.
+  function _simImpair(wave, opt){
+    opt=opt||{};
+    var ppm=Number(opt.ppm)||0, ratio=1+ppm/1e6;
+    var n=Math.floor(wave.length/ratio), core=new Float32Array(n);
+    for(var i=0;i<n;i++){ var p=i*ratio, j=Math.floor(p), f=p-j;
+      var a=wave[Math.min(j,wave.length-1)], b=wave[Math.min(j+1,wave.length-1)];
+      core[i]=a+(b-a)*f; }
+    var pre=Number(opt.pre||900), post=Number(opt.post||900);
+    var out=new Float32Array(pre+core.length+post);
+    out.set(core,pre);
+    if(opt.echoMs){ var d=Math.round(opt.echoMs*48000/1000), g=Number(opt.echoGain||0.28);
+      for(var k=d;k<out.length;k++) out[k]+=g*out[k-d]; }
+    var seed=0x12345678;
+    for(var m=0;m<out.length;m++){ seed=_rngStep(seed);
+      var v=out[m]*(Number(opt.gain)||1)+((seed/4294967296)*2-1)*(Number(opt.noise)||0)+(Number(opt.dc)||0);
+      if(opt.hum) v+=Number(opt.hum)*Math.sin(2*Math.PI*120*m/48000);
+      if(opt.clip) v=Math.max(-Number(opt.clip),Math.min(Number(opt.clip),v));
+      out[m]=v; }
+    return out;
+  }
+  function _notch(x, freq, q){
+    var w0=2*Math.PI*freq/48000, al=Math.sin(w0)/(2*(q||8)), cw=Math.cos(w0);
+    var b1=-2*cw, a0=1+al, a1=-2*cw, a2=1-al;
+    var out=new Float32Array(x.length), x1=0, x2=0, y1=0, y2=0;
+    for(var i=0;i<x.length;i++){ var xn=x[i]; var yn=(xn+b1*x1+x2-a1*y1-a2*y2)/a0; x2=x1; x1=xn; y2=y1; y1=yn; out[i]=yn; }
+    return out;
+  }
+  function _resampleLinear(wave, fromRate, toRate){
+    if(!wave||!wave.length) return new Float32Array(0);
+    if(fromRate===toRate) return wave.slice();
+    var n=Math.max(1,Math.round(wave.length*toRate/fromRate)), out=new Float32Array(n);
+    for(var i=0;i<n;i++){ var p=i*fromRate/toRate, j=Math.floor(p), f=p-j;
+      out[i]=wave[Math.min(j,wave.length-1)]*(1-f)+wave[Math.min(j+1,wave.length-1)]*f; }
+    return out;
+  }
+  function encodeText(text, rate){
+    var sr=rate||48000;
+    var str=String(text==null?'':text);
+    var bytes=new TextEncoder().encode(str).length;
+    if(bytes>512) throw new Error('Bell 202 payload '+bytes+'B exceeds 512B');
+    var wire=Bell202._wire(str);
+    if(wire.length>690) throw new Error('Bell 202 wire frame '+wire.length+'B exceeds 690B');
+    var wave=Bell202.encode(str, sr);
+    return {wave:wave, bytes:bytes, duration:wave.length/sr, payloadMax:512,
+      mode:'BELL202', modulation:'2-FSK 1200/2200', baud:1200, sampleRate:sr};
+  }
+  function _deliver(frames){
+    for(var i=0;i<frames.length;i++){
+      state.rxCount++; state.lastRxAt=Date.now(); state.lastResult='decoded';
+      (function(t){
+        try{ Promise.resolve(onRxPacket(t,true)).catch(function(e){ try{console.error('BELL202 onRxPacket',e);}catch(_){} }); }catch(e){}
+      })(frames[i]);
+    }
+    render();
+  }
+  function pushDevice(samples, rate){
+    var sr=rate||48000;
+    try{
+      // Own TX echo: while the app's TX mute is up, drop mic audio and
+      // clear partial RX state instead of decoding our own frame back.
+      if(typeof decoder!=='undefined' && decoder && decoder.txMuteUntil && Date.now()<decoder.txMuteUntil){
+        Bell202.resetRx();
+        return {frames:[], muted:true};
+      }
+    }catch(_){}
+    var frames=[];
+    try{ frames=Bell202.decode(samples, sr)||[]; }
+    catch(e){ Bell202.resetRx(); return {frames:[], error:String(e&&e.message||e)}; }
+    if(frames.length) _deliver(frames);
+    return {frames:frames};
+  }
+  // Live app path: feeds audio through the app's own router (which checks
+  // CFG.mod and routes to Bell 202 when 'bell202' is selected). The router
+  // lives inside the main IIFE with the facade, so this bridge is how
+  // outside callers (and the harness) reach it.
+  function pushAppAudio(samples){ try{ _pushDeviceAudioToDecoder(samples); return true; }catch(e){ return false; } }
+  // Direct decode without delivery — test helper only. Resets RX state first.
+  function decode(samples, rate){
+    Bell202.resetRx();
+    var frames=[];
+    try{ frames=Bell202.decode(samples, rate||48000)||[]; }
+    catch(e){ return {frames:[], error:String(e&&e.message||e)}; }
+    return {frames:frames};
+  }
+  function reset(){ Bell202.resetRx(); state.lastResult='—'; render(); }
+  function forceRearm(reason){ reset(); return true; }
+  function isBusy(){ return false; }
+  var _frame188=null, _nominalBps=null;
+  function _measure188(){
+    if(_frame188) return _frame188;
+    var w=Bell202.encode(new Array(189).join('x'), 48000);
+    _frame188={samples:w.length, seconds:w.length/48000};
+    _nominalBps=188*8/_frame188.seconds;
+    return _frame188;
+  }
+  function nominalPayloadBps(){ _measure188(); return _nominalBps; }
+  var _frameMsCache={};
+  function frameMsForBytes(n){
+    n=Math.max(0,Math.round(n)||0);
+    if(_frameMsCache[n]!==undefined) return _frameMsCache[n];
+    var w=Bell202.encode(new Array(n+1).join('A'), 48000);
+    var ms=w.length/48000*1000;
+    _frameMsCache[n]=ms;
+    return ms;
+  }
+  function loopback(text, impair){
+    impair=impair||{};
+    var str=String(text==null?'':text);
+    var payload=new TextEncoder().encode(str);
+    var enc=encodeText(str, 48000);
+    var x=_simImpair(enc.wave, impair);
+    if(impair.notchHz) x=_notch(x, impair.notchHz, impair.notchQ||8);
+    Bell202.resetRx();
+    var frames=[];
+    try{ frames=Bell202.decode(x, 48000)||[]; }
+    catch(e){ return {ok:false, reason:'decode-error', bytes:payload.length, airtimeSec:enc.duration, bps:0, error:String(e&&e.message||e)}; }
+    var got=frames.length?frames[frames.length-1]:'';
+    var ok=frames.length===1&&got===str;
+    return {ok:ok, gotText:got===str, frames:frames.length, got:got,
+      bytes:payload.length, airtimeSec:enc.duration,
+      bps:ok?(payload.length*8/enc.duration):0,
+      reason:frames.length===0?'no-frame':(got===str?'':'mismatch'),
+      badCrc:Bell202.stats.badCrc, framing:Bell202.stats.framing};
+  }
+  function selfTest(text, options){ return loopback(text||'ACNET BELL 202 SELF TEST 0123456789', options||{}); }
+  function status(){
+    var f188=_measure188();
+    return {tag:state.tag, version:'BELL202-1', baud:1200, mark:1200, space:2200,
+      payloadMax:512, frameSamples188:f188.samples, frameSec188:f188.seconds,
+      nominalPayloadBps:_nominalBps,
+      txCount:state.txCount, rxCount:state.rxCount,
+      frames:Bell202.stats.frames, badCrc:Bell202.stats.badCrc, framing:Bell202.stats.framing,
+      lastResult:state.lastResult, lastRxAt:state.lastRxAt};
+  }
+  function render(){
+    var v=el('bell202StatusV');
+    if(v){
+      v.textContent='Bell 202 · 1200 baud · frames '+Bell202.stats.frames+' · bad CRC '+Bell202.stats.badCrc+(state.lastResult&&state.lastResult!=='—'?' · '+state.lastResult:'');
+    }
+  }
+  function _encodeForTx(text, rate){
+    var r=encodeText(text, rate);
+    state.txCount++;
+    return r;
+  }
+  window.ACNET_BELL202={
+    tag:'BELL202-1', version:'BELL202-1', MARK:1200, SPACE:2200, BAUD:1200,
+    encodeText:_encodeForTx, resampleWaveForRate:_resampleLinear,
+    decode:decode, pushDevice:pushDevice, pushAppAudio:pushAppAudio,
+    reset:reset, forceRearm:forceRearm, isBusy:isBusy, status:status,
+    nominalPayloadBps:nominalPayloadBps, frameMsForBytes:frameMsForBytes,
+    loopback:loopback, selfTest:selfTest, applyNotch:_notch, crc16:crc16, render:render
+  };
+  try{ render(); }catch(e){ try{ console.error('ACNET_BELL202 init failed', e); }catch(_){} }
+})();
+
+
 
 
 
@@ -5096,6 +5702,10 @@ function _configureMainRxSampleRate(deviceRate, resetRing = true) {
 function _pushDeviceAudioToDecoder(chunk) {
   if (CFG && CFG.mod === 'cyrinx' && window.ACNET_CYRINX) {
     window.ACNET_CYRINX.pushDevice(chunk, ACNET_DEVICE_SR || ACNET_PROCESS_SR);
+    return;
+  }
+  if (CFG && CFG.mod === 'bell202' && window.ACNET_BELL202) {
+    window.ACNET_BELL202.pushDevice(chunk, ACNET_DEVICE_SR || ACNET_PROCESS_SR);
     return;
   }
   const converted = _mainRxResampler ? _mainRxResampler.process(chunk) : chunk;
@@ -10633,7 +11243,7 @@ blockquote{border-left:3px solid #99a;padding-left:12px;color:#555;margin-left:0
       // Live raw text <pre>
       _csPreEl = document.createElement('pre');
       _csPreEl.setAttribute('data-livestream', '1');
-      _csPreEl.style.cssText = 'margin:12px;padding:10px 14px;background:#030310;color:#00cc66;font-family:"Share Tech Mono","Courier New",monospace;font-size:11px;line-height:1.6;white-space:pre-wrap;word-break:break-all;border-radius:4px;border:1px solid #141430;min-height:60px';
+      _csPreEl.style.cssText = 'margin:12px;padding:10px 14px;background:#030310;color:#00cc66;font-family:"Courier New",ui-monospace,monospace;font-size:11px;line-height:1.6;white-space:pre-wrap;word-break:break-all;border-radius:4px;border:1px solid #141430;min-height:60px';
       _csPreEl.textContent = '';
 
       renderedPage.innerHTML = '';
@@ -10773,7 +11383,7 @@ blockquote{border-left:3px solid #99a;padding-left:12px;color:#555;margin-left:0
       if (renderedPage) {
         _csPreEl = document.createElement('pre');
         _csPreEl.setAttribute('data-livestream', '1');
-        _csPreEl.style.cssText = 'margin:12px;padding:10px 14px;background:#030310;color:#00cc66;font-family:"Share Tech Mono","Courier New",monospace;font-size:11px;line-height:1.6;white-space:pre-wrap;word-break:break-all;border-radius:4px;border:1px solid #141430';
+        _csPreEl.style.cssText = 'margin:12px;padding:10px 14px;background:#030310;color:#00cc66;font-family:"Courier New",ui-monospace,monospace;font-size:11px;line-height:1.6;white-space:pre-wrap;word-break:break-all;border-radius:4px;border:1px solid #141430';
         renderedPage.innerHTML = '';
         renderedPage.appendChild(_csPreEl);
         addMsg('sys','⚠ [CS-FINISH] rebuilt container for rendering');
@@ -11153,7 +11763,7 @@ blockquote{border-left:3px solid #99a;padding-left:12px;color:#555;margin-left:0
         renderedPage.innerHTML = '';
         if (_csBanner) renderedPage.appendChild(_csBanner);
         const pre = document.createElement('pre');
-        pre.style.cssText = 'margin:12px;padding:16px;background:#f8f9ff;color:#2244cc;font-family:"Share Tech Mono","Courier New",monospace;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-all;border-radius:4px;border:1px solid #dde0ff;min-height:60px';
+        pre.style.cssText = 'margin:12px;padding:16px;background:#f8f9ff;color:#2244cc;font-family:"Courier New",ui-monospace,monospace;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-all;border-radius:4px;border:1px solid #dde0ff;min-height:60px';
         pre.textContent = pretty;
         renderedPage.appendChild(pre);
         addMsg('sys', `✓ [CS-RENDER] JSON rendered: ${pretty.length} chars`);
@@ -11247,7 +11857,7 @@ blockquote{border-left:3px solid #99a;padding-left:12px;color:#555;margin-left:0
       bannerEl.style.cssText = `flex-shrink:0;font-family:monospace;font-size:11px;padding:5px 12px;background:${crcOk===true?'#e0ffe8':'#030310'};color:${crcOk===true?'#1a6630':'#00cc66'};border-bottom:2px solid ${crcOk===true?'#44cc66':'#005522'};letter-spacing:.3px`;
       bannerEl.textContent = crcOk===true ? `✓ Complete · ${_csHostname} · ${cleanText.length}B · CRC OK` : `⚠ CRC FAIL · ${_csHostname}`;
       const pre = document.createElement('pre');
-      pre.style.cssText = 'flex:1;min-height:0;margin:0;padding:12px;background:#030310;color:#00cc66;font-family:"Share Tech Mono","Courier New",monospace;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-all;overflow:auto';
+      pre.style.cssText = 'flex:1;min-height:0;margin:0;padding:12px;background:#030310;color:#00cc66;font-family:"Courier New",ui-monospace,monospace;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-all;overflow:auto';
       pre.textContent = finalContent;
       renderedPage.appendChild(bannerEl);
       renderedPage.appendChild(pre);
@@ -13181,6 +13791,15 @@ async function _transmitNow(text, addToChat=true) {
       duration = pcm.length / (actx.sampleRate || 48000);
       window.ACNET_CYRINX.reset();
       addMsg('sys', `◈ CYRINX R70 TX: ${result.bytes}B · ${result.mode||'LONG-RS199'} · I${Number.isInteger(result.permIndex)?result.permIndex:0} · ${result.modulation||'QPSK'} r1/2 · ${duration.toFixed(2)}s · 48k PHY · linear peak ${CyrinxModem?CyrinxModem.txPeak:'safe'}${result.chunkBoost?' · CHK boost +0.8dB':''}${/^ACK-/.test(result.mode||'')?' · ACK boost +1.9dB':''}`);
+    } else if (CFG.mod === 'bell202') {
+      if (!window.ACNET_BELL202) throw new Error('Bell 202 backend unavailable');
+      const result = window.ACNET_BELL202.encodeText(text, actx.sampleRate || 48000);
+      const pcm = result.wave;
+      buf = actx.createBuffer(1, pcm.length, actx.sampleRate || 48000);
+      buf.getChannelData(0).set(pcm);
+      duration = pcm.length / (actx.sampleRate || 48000);
+      window.ACNET_BELL202.reset();
+      addMsg('sys', `◈ Bell 202 TX: ${result.bytes}B · 1200 baud · MARK 1200 / SPACE 2200 · ${duration.toFixed(2)}s`);
     } else if (_isTTYMode(CFG.mod)) {
       const baud = _ttyBaudForMode(CFG.mod);
       addMsg('sys', `⌨ ${_ttyModeLabel(CFG.mod)} encoding: ${_ENC.encode(text).length}B @ ${baud} baud, ${TTY_SHIFT_HZ}Hz shift...`);
@@ -13270,6 +13889,16 @@ async function _transmitNow(text, addToChat=true) {
       decoder.state = 'SCAN';
       setBadge('scan');setSBadge('scan','CYRINX HOT RX');
       rxMode.textContent='CYRINX LISTENING';
+    }
+    if (CFG.mod === 'bell202' && duplexActive && window.ACNET_BELL202) {
+      // Bell 202: same fast re-open as CYRINX — the frame ends with 24
+      // trailing MARK bits, so keep only a short drain guard.
+      window.ACNET_BELL202.reset();
+      decoder.txMuteUntil = Date.now() + 220;
+      decoder._postDecodeGateUntil = Math.min(decoder._postDecodeGateUntil || Infinity, decoder.txMuteUntil);
+      decoder.state = 'SCAN';
+      setBadge('scan');setSBadge('scan','BELL 202 HOT RX');
+      rxMode.textContent='BELL 202 LISTENING';
     }
     if (CFG.mod === 'dtmf' && duplexActive) {
       ACNET_DTMF_RX.reset();
@@ -14237,20 +14866,22 @@ function _corsProbeValidate(proxyDef, rawText, response) {
     throw new Error('proxy returned an error/service page');
   }
 
-  // Probe target is the first World Wide Web page (info.cern.ch, unchanged
-  // since 1992) — NOT example.com. Requiring both its title and its opening
-  // sentence proves that the TARGET page was returned—not just any 200
-  // response, a proxy homepage, or a rate-limit page.
-  const hasTitle = /The World Wide Web project/i.test(text);
-  const hasBody = /WorldWideWeb \(W3\) is a wide-area/i.test(text);
+  // Probe target is the Wikipedia article on cross-origin resource sharing
+  // — NOT example.com. It has a valid certificate: the old CERN probe page
+  // now serves an expired certificate, so healthy proxies returned HTTP 526
+  // for it even when they worked (2026-11-26). Requiring both the article
+  // title and the header name proves that the TARGET page was returned —
+  // not just any 200 response, a proxy homepage, or a rate-limit page.
+  const hasTitle = /Cross-origin resource sharing/i.test(text);
+  const hasBody = /Access-Control-Allow-Origin/i.test(text);
   if (!hasTitle || !hasBody) throw new Error('target marker not found');
 
   let checkedText = text;
   if (proxyDef.jinaMarkdown) {
     try { checkedText = _jinaMarkdownToHtml(text); }
     catch (e) { throw new Error(`Jina conversion failed: ${e.message || e}`); }
-    if (!/The World Wide Web project/i.test(checkedText)
-        || !/WorldWideWeb \(W3\) is a wide-area/i.test(checkedText)) throw new Error('converted target marker missing');
+    if (!/Cross-origin resource sharing/i.test(checkedText)
+        || !/Access-Control-Allow-Origin/i.test(checkedText)) throw new Error('converted target marker missing');
   }
 
   let contentType = '';
@@ -14265,16 +14896,6 @@ async function _testOneCorsProxy(proxyDef, idx, testUrl, duplicateNames, duplica
     const skipped = new Error(preflightIssue);
     skipped.acnetSkipped = true;
     throw skipped;
-  }
-  // Last-resort reader: never probe-eligible. CERN ancient HTML is
-  // title-only for readability extraction, so it cannot pass the fixed
-  // CERN validator, but modern pages pass in full. The relay (tryProxy)
-  // does not use this function, so this skip does not stop tryFetch
-  // from trying it last.
-  if (proxyDef && proxyDef.lastResort) {
-    const lr = new Error('last-resort reader — not CERN-probe-eligible (CERN title-only, modern pages full); relay tries it only after all full-content routes fail');
-    lr.acnetSkipped = true;
-    throw lr;
   }
   const proxyUrls = _proxyCandidateUrls(proxyDef, testUrl);
   if (!proxyUrls.length) throw new Error('URL builder returned no candidate URLs');
@@ -14377,7 +14998,7 @@ async function runProxyHealthCheck() {
     renderedPage.style.background = '#030310';
     renderedPage.innerHTML = `<div id="proxyTestPane" style="font-family:monospace;font-size:12px;padding:20px;color:#00cc66;overflow:auto">
       <div style="font-size:15px;margin-bottom:6px;color:#00ff88">🔍 Full CORS Proxy Test</div>
-      <div style="font-size:10px;margin-bottom:12px;color:#607080">Each eligible endpoint must return the real first World Wide Web page (info.cern.ch, unchanged since 1992) through a browser CORS GET. Origin-restricted, demo-locked, key-gated and last-resort services are shown separately instead of being reported as broken. A NetworkError row now also says whether the endpoint was reachable at all: reachable + no CORS header usually means a 429/5xx error reply, whose status the browser hides. Such throttled routes show amber ⚠ (retry later), not red ✗ — a slow/timeout route is also amber, not red. Only a fast DNS/TLS/connection failure is red. The relay needs just one green route.</div>
+      <div style="font-size:10px;margin-bottom:12px;color:#607080">Each eligible endpoint must return the Wikipedia article on cross-origin resource sharing through a browser CORS GET. Origin-restricted, demo-locked and key-gated services are shown separately instead of being reported as broken. A NetworkError row now also says whether the endpoint was reachable at all: reachable + no CORS header usually means a 429/5xx error reply, whose status the browser hides. Such throttled routes show amber ⚠ (retry later), not red ✗ — a slow/timeout route is also amber, not red. Only a fast DNS/TLS/connection failure is red. The relay needs just one green route.</div>
       <div id="proxyTestRows"></div>
       <div id="proxyTestSummary" style="margin-top:14px;font-size:11px;color:#556"></div>
     </div>`;
@@ -14385,7 +15006,7 @@ async function runProxyHealthCheck() {
 
   const rows = document.getElementById('proxyTestRows');
   const summary = document.getElementById('proxyTestSummary');
-  const testUrl = 'https://info.cern.ch/hypertext/WWW/TheProject.html';
+  const testUrl = 'https://en.wikipedia.org/wiki/Cross-origin_resource_sharing';
   const results = new Array(PROXIES.length);
 
   // Detect accidental duplicate definitions before network testing.
@@ -14991,7 +15612,7 @@ function processRelayRequest(text, crcOk) {
       try {
         const isProxyFail = /All proxies failed/i.test(e.message);
         const proxyListHtml = isProxyFail
-          ? `<p style="font-size:12px;color:#666">Tried: direct, r.jina.ai, replyfast, corsfix, All Origins raw/get, cors.lol, cors.eu.org, test.cors.workers.dev, urltomd (last-resort reader) (CORS Anywhere demo-locked and cors.sh key-gated routes skipped)</p>`
+          ? `<p style="font-size:12px;color:#666">Tried: direct, r.jina.ai, replyfast, urltomd, proxy.cors.dev, All Origins raw/get, cors.lol, cors.eu.org, test.cors.workers.dev (CORS Anywhere demo-locked and cors.sh key-gated routes skipped; corsfix removed — needs a registered domain)</p>`
           : '';
         const demoLinkHtml = isProxyFail
           ? `<p style="font-size:12px"><a href="https://cors-anywhere.herokuapp.com/corsdemo" target="_blank" rel="noopener">Activate CORS Anywhere demo access (one click), then retry</a> — it becomes another working route until the demo access expires.</p>`
@@ -15311,6 +15932,7 @@ function _chunkAckDelayMs() {
   // post-TX / post-rearm settling. _chunkAckWindowMs() derives from this value, so
   // both diverse ACK-R4 copies still fit inside the corresponding relay ACK window.
   if (CFG && CFG.mod === 'cyrinx') return 2200 + compatPad;
+  if (CFG && CFG.mod === 'bell202') return 1600 + compatPad;
   if (CFG && CFG.mod === 'dtmf') return 1250 + compatPad;
   if (CFG && (_isTTYMode(CFG.mod))) {
     const b=_ttyBaudForMode('tty300'); return (b>=600?900:b>=450?1200:1600)+compatPad;
@@ -15329,6 +15951,7 @@ function _chunkAckDelayMs() {
 function _ackRepeatCount() {
   const sr = Math.max(1, (CFG && CFG.symbolRate) || 10);
   if (CFG && CFG.mod === 'cyrinx') return 1;
+  if (CFG && CFG.mod === 'bell202') return 1;
   if (CFG && CFG.mod === 'dtmf') return 1;
   if (CFG && _isTTYMode(CFG.mod)) return 2; // compact TTY ACK redundancy is shared by every slider speed
   if (!CFG || (CFG.mod !== '4fsk' && CFG.mod !== '2fsk')) return 2;
@@ -15343,7 +15966,7 @@ function _ackRepeatCount() {
 // The relay strips everything after the first line on receipt so existing matching works.
 function _padAck(msg) {
   if (!/^\s*(ACK|NAK|NAKL):/i.test(msg)) return msg; // V2.3-23 (ACNET_69): NAKL is a padded ACK-family frame too
-  if (CFG.mod === 'ggwave' || CFG.mod === 'cyrinx' || CFG.mod === 'dtmf') {
+  if (CFG.mod === 'ggwave' || CFG.mod === 'cyrinx' || CFG.mod === 'bell202' || CFG.mod === 'dtmf') {
     return msg; // built-in PHY FEC — no repeat padding needed
   }
   const repeats = _ackRepeatCount();
@@ -18500,6 +19123,11 @@ function _rearmRelayAckListen(soft = false) {
       if (!soft && window.ACNET_CYRINX.forceRearm) window.ACNET_CYRINX.forceRearm('relay ACK hard rearm');
     } catch (_) {}
   }
+  if (CFG && CFG.mod === 'bell202' && window.ACNET_BELL202) {
+    try {
+      if (!soft && window.ACNET_BELL202.forceRearm) window.ACNET_BELL202.forceRearm('relay ACK hard rearm');
+    } catch (_) {}
+  }
   // Hard rearm is used immediately after TX to drop our own echo and reopen cleanly.
   // Soft rearm is used mid-window while already in SCAN: do NOT advance sp=wp or
   // clear live-stream/header buffers there, otherwise we can throw away the short
@@ -20040,17 +20668,20 @@ async function relaySleepCtx(ms) {
 
 /*═══════════════════════════════════════════════════════════════════════════
    PROXY & FETCH HELPERS — v5.50 JINA CACHE BYPASS POOL (ACNET_89, 2026-10-26)
-   Pruned from the v5.43 expanded pool after Origin:null checks against the
-   CERN probe page: dead/auth-gated routes removed, cors.lol URL fixed,
-   key-gated and demo-locked routes kept as skipped, not failed. Jina first.
+   POOL REVISION 2026-11-26: live browser re-check (healthy Wikipedia target)
+   — Jina, replyfast, urltomd and NEW proxy.cors.dev pass; allorigins raw/get,
+   cors.lol, cors.eu.org, test.cors.workers.dev throttled/rate-limited that
+   night (kept — throttling is not death, cooldown skips them after 2 fails);
+   corsfix REMOVED (needs a registered domain now); probe target moved off
+   CERN (expired certificate made healthy proxies return 526) to Wikipedia.
    Normal browsing still validates responses and cools down failing routes.
 ═══════════════════════════════════════════════════════════════════════════*/
 
 // Proxy definitions — each entry: { name, mk, altMks, raw, jsonKey, jinaMarkdown }
 // All endpoints are attempted with simple browser GETs and no custom headers.
 // No deployment is required by this pool: every route here is public.
-// cors-anywhere needs a one-click demo activation (see its entry below),
-// corsfix needs an http/https origin (see its preflight below).
+// cors-anywhere needs a one-click demo activation (see its entry below).
+// corsfix was removed 2026-11-26 (domain registration now required).
 const PROXIES = [
   // Tier 0: compact readable-content route — verified 2026-10-24, Origin:null,
   // CERN probe page in ~1.7s with both markers, ACAO: null.
@@ -20084,16 +20715,31 @@ const PROXIES = [
     jinaMarkdown: true
   },
 
-  // corsfix — verified 2026-10-25: 200 + ACAO echo from http://localhost,
-  // https://localhost and http://192.168.x origins (1.4-1.6s, markers pass);
-  // 400 invalid_origin from file://, 403 from public https origins. The
-  // preflight below skips it from file:// so it never shows as red there.
+  // ── Tier 0c: third reader, promoted from last-resort 2026-11-26 ──
+  // urltomd — re-verified 2026-11-26 in a real browser, healthy target:
+  // 200 in 739ms, full markdown, both markers. The old last-resort
+  // status existed only because the CERN probe page is title-only for
+  // readability extraction; modern pages return full markdown. No key,
+  // no signup.
   {
-    name: 'corsfix',
-    mk: u => `https://proxy.corsfix.com/?url=${encodeURIComponent(u)}`,
+    name: 'urltomd',
+    mk: u => `https://urltomd.rootnest.ai/md?url=${encodeURIComponent(u)}`,
     raw: true,
-    corsfix: true
+    jinaMarkdown: true
   },
+
+  // ── Tier 1: raw HTML proxy, NEW 2026-11-26 ─────────────────────────
+  // proxy.cors.dev — verified 2026-11-26 in a real browser, healthy target:
+  // 200 in 721ms, full Wikipedia HTML, both markers. Free, no key, no
+  // signup, GET/HEAD only, ~600 req/min per IP, 6 MiB cap, 30 s upstream
+  // deadline. Returns raw HTML (not markdown), so it sits after the three
+  // readers — the audio relay prefers their small clean markdown.
+  {
+    name: 'proxy.cors.dev',
+    mk: u => `https://proxy.cors.dev/${u}`,
+    raw: true
+  },
+
 
   // Tier 1: AllOrigins — verified 2026-10-24, Origin:null, both CERN markers.
   // Raw is slow (~9.5s, hence the 20s probe timeout); .get is the same backend
@@ -20139,22 +20785,11 @@ const PROXIES = [
   { name: 'cors.sh', mk: u => `https://cors.sh/?url=${encodeURIComponent(u)}`, raw: true, requiresKey: true },
   { name: 'proxy.cors.sh', mk: u => `https://proxy.cors.sh/${u}`, raw: true, requiresKey: true },
 
-  // ── Last resort: urltomd, NOT a normal pool pass ─────────────────────
-  // Verified 2026-10-25 late, Origin:null, /md?url= format:
-  // CERN 200 ACAO * 93B title-only markdown (no body marker — ancient
-  // HTML, no article body for readability); Wikipedia Main Page 200
-  // ACAO * 11984B full markdown. Returns markdown, so jinaMarkdown
-  // converts it to HTML like Jina/replyfast. Tried LAST, so its thin
-  // CERN-style output can only appear when every full-content route
-  // above has already failed — thin beats an error page then.
-  {
-    name: 'urltomd',
-    mk: u => `https://urltomd.rootnest.ai/md?url=${encodeURIComponent(u)}`,
-    raw: true,
-    jinaMarkdown: true,
-    lastResort: true
-  }
 
+  // Removed 2026-11-26: corsfix (now requires domain registration — 403
+  // domain_not_registered from any unregistered origin, so it cannot work
+  // from a single file with no domain); codetabs re-checked 2026-11-26 and
+  // still 522/timeout on a healthy target, not added.
   // Removed 2026-10-24 (were wasting 12–29s each in the relay chain):
   // corsproxy.io (all forms: 403/401, auth-gated), codetabs (522/timeout,
   // origin down — still 522 on 2026-10-25), cors.x2u.in (404),
@@ -20164,9 +20799,10 @@ const PROXIES = [
   // VM, and Wayback needs two-step snapshot lookup, not a single mk URL),
   // allorigins.win mirror (404), whateverorigin / bridged.cc (disconnected).
   // NOT added 2026-10-25 as alternatives to proxies: urltomd.rootnest.ai
-  // is no longer in this list — it was added 2026-10-25 late as the
-  // last-resort entry above, exactly because it works for modern pages
-  // and fails only the fixed CERN validator. Still not added:
+  // is no longer in this list — it was promoted to a normal Tier 0c route
+  // 2026-11-26 (full markdown on modern pages; the CERN-only thinness that
+  // made it last-resort no longer applies now the probe target changed).
+  // Still not added:
   // api.buildonto.dev (404),
   // Wayback (429 bot-block, archived not live), archive.ph (connection
   // closed), translate.goog (429, no ACAO), direct Wikipedia HTML (200
@@ -24405,6 +25041,7 @@ if (sbLogBtn) {
       ' | Decoded: ' + _statsPktDecoded + ' | FalseLock: ' + _statsFalseLock +
       ' | RX: ' + _fmtBytes(_statsBytesRx) + '\n' +
       (CFG.mod === 'cyrinx' && window.ACNET_CYRINX ? ('Cyrinx: ' + window.ACNET_CYRINX.version + ' | Profile: ' + window.ACNET_CYRINX.profile + '\n') : '') +
+      (CFG.mod === 'bell202' && window.ACNET_BELL202 ? ('Bell 202: 1200 baud · MARK 1200 / SPACE 2200 · frames ' + window.ACNET_BELL202.status().frames + '\n') : '') +
       _sep72 + '\n\n';
     const blob = new Blob([header + _sessionLog.join('\n')], { type: 'text/plain' });
     // (blob created above)
@@ -24511,6 +25148,14 @@ function updateBadges(){
     const _thb = $('ttyHeritageBadge'); if (_thb) _thb.style.display = 'none';
     return;
   }
+  if (CFG.mod === 'bell202') {
+    const bps = _effectivePayloadBps('bell202');
+    bMod.textContent = 'BELL 202';
+    bBps.textContent = '~' + Math.round(bps) + ' bps';
+    ciRate.textContent = '1200'; ciMod.textContent = 'BELL 202 AFSK'; ciBps.textContent = '~' + Math.round(bps);
+    const _thb = $('ttyHeritageBadge'); if (_thb) _thb.style.display = 'none';
+    return;
+  }
   if (CFG.mod === 'ggwave') {
     var ggwProto = getGgwaveProtocolName($('csGGwaveProto') ? parseInt($('csGGwaveProto').value) : 4);
     var ggwRate = getGgwaveDataRate($('csGGwaveProto') ? parseInt($('csGGwaveProto').value) : 4);
@@ -24560,7 +25205,7 @@ updateSymbolRate();
 setSafeTimeout(updateSymbolRate, 50);
 setSafeTimeout(updateSymbolRate, 250);
 // Apply initial visibility based on default mod
-(function(){ const isTTY = _isTTYMode(CFG.mod); const isGib = CFG.mod==='ggwave'; const isCyr = CFG.mod==='cyrinx'; const isDTMF=CFG.mod==='dtmf'; $('rowFskRate').style.display=(isTTY||isGib||isCyr||isDTMF)?'none':''; $('rowFskThr').style.display=(isTTY||isGib||isCyr||isDTMF)?'none':''; if($('rowTTYRate'))$('rowTTYRate').style.display=isTTY?'':'none'; if($('rowCyrinxInfo'))$('rowCyrinxInfo').style.display=isCyr?'':'none'; if($('rowGGwaveProto'))$('rowGGwaveProto').style.display=isGib?'':'none'; if($('rowGGwaveVol'))$('rowGGwaveVol').style.display=isGib?'':'none'; })();
+(function(){ const isTTY = _isTTYMode(CFG.mod); const isGib = CFG.mod==='ggwave'; const isCyr = CFG.mod==='cyrinx'; const isDTMF=CFG.mod==='dtmf'; const isBell202 = CFG.mod==='bell202'; $('rowFskRate').style.display=(isTTY||isGib||isCyr||isDTMF||isBell202)?'none':''; $('rowFskThr').style.display=(isTTY||isGib||isCyr||isDTMF||isBell202)?'none':''; if($('rowTTYRate'))$('rowTTYRate').style.display=isTTY?'':'none'; if($('rowCyrinxInfo'))$('rowCyrinxInfo').style.display=isCyr?'':'none'; if($('rowBell202'))$('rowBell202').style.display=isBell202?'':'none'; if($('rowGGwaveProto'))$('rowGGwaveProto').style.display=isGib?'':'none'; if($('rowGGwaveVol'))$('rowGGwaveVol').style.display=isGib?'':'none'; })();
 const csThrEl = $('csThr'), csThrV = $('csThrV');
 function updateThr(){
   const v = parseInt(csThrEl.value); // 1=max sensitivity, 99=min sensitivity
@@ -24638,18 +25283,20 @@ if (csTTYRateEl) {
 $('csMod').addEventListener('change',()=>{
   const v = $('csMod').value;
   const prevMod = CFG.mod;
-  const allowed = ['4fsk', '2fsk', 'dtmf', 'psk31', 'psk63', 'tty300', 'cyrinx', 'ggwave'];
+  const allowed = ['4fsk', '2fsk', 'dtmf', 'psk31', 'psk63', 'tty300', 'cyrinx', 'bell202', 'ggwave'];
   CFG.mod = allowed.includes(v) ? v : '4fsk';
   const isGGwave = CFG.mod === 'ggwave';
   const isCyrinx = CFG.mod === 'cyrinx';
+  const isBell202 = CFG.mod === 'bell202';
   const isDTMF = CFG.mod === 'dtmf';
   const isTTY = _isTTYMode(CFG.mod);
   if (isTTY) CFG.symbolRate = _ttyBaudForMode(CFG.mod);
-  else if (!isGGwave && !isCyrinx && !isDTMF) CFG.symbolRate = Math.max(2, Math.min(100, parseInt($('csRate').value, 10) || 10));
-  if ($('rowFskRate')) $('rowFskRate').style.display = (isGGwave || isTTY || isCyrinx || isDTMF) ? 'none' : '';
-  if ($('rowFskThr'))  $('rowFskThr').style.display = (isGGwave || isTTY || isCyrinx || isDTMF) ? 'none' : '';
+  else if (!isGGwave && !isCyrinx && !isBell202 && !isDTMF) CFG.symbolRate = Math.max(2, Math.min(100, parseInt($('csRate').value, 10) || 10));
+  if ($('rowFskRate')) $('rowFskRate').style.display = (isGGwave || isTTY || isCyrinx || isBell202 || isDTMF) ? 'none' : '';
+  if ($('rowFskThr'))  $('rowFskThr').style.display = (isGGwave || isTTY || isCyrinx || isBell202 || isDTMF) ? 'none' : '';
   if ($('rowTTYRate')) $('rowTTYRate').style.display = isTTY ? '' : 'none';
   if ($('rowCyrinxInfo')) $('rowCyrinxInfo').style.display = isCyrinx ? '' : 'none';
+  if ($('rowBell202')) $('rowBell202').style.display = isBell202 ? '' : 'none';
   if ($('rowGGwaveProto')) $('rowGGwaveProto').style.display = isGGwave ? '' : 'none';
   if ($('rowGGwaveVol')) $('rowGGwaveVol').style.display = isGGwave ? '' : 'none';
   CFG.fecEnabled = false;
@@ -24663,8 +25310,10 @@ $('csMod').addEventListener('change',()=>{
   }
   if (duplexActive) decoder._reset();
   if (window.ACNET_CYRINX) window.ACNET_CYRINX.reset();
+  if (window.ACNET_BELL202) window.ACNET_BELL202.reset();
   ACNET_DTMF_RX.reset();
   if (duplexActive && isCyrinx) { setSBadge('scan','CYRINX SCAN'); rxMode.textContent='CYRINX SCANNING'; }
+  if (duplexActive && isBell202) { setSBadge('scan','BELL 202 SCAN'); rxMode.textContent='BELL 202 SCANNING'; }
   if (duplexActive && isDTMF) { setSBadge('scan','DTMF SCAN'); rxMode.textContent='DTMF LISTENING'; }
   updateBadges();
   if (typeof _acnetRefreshFreqCursors === 'function') _acnetRefreshFreqCursors();
@@ -32865,6 +33514,1674 @@ window.ACNET_2FSK_ADVANCED={version:'2FSK-ADV1',wireCompatible:true,tones:[1000,
 
 <script id="acnet-openmail-frag-ack-fix59-marker">
 window.ACNET_OPENMAIL_FRAGMENT_ACK_REPAIR={version:'FIX59-STOP-AND-CONFIRM',perFragmentAck:true,compactAck:'OMFACK1',compactNak:'OMFNAK1',maxFragmentAttempts:18,finalCommitRepair:true,selfTest:function(){return {ok:!!(window.__omFragAckWaiters&&typeof processOpenMailRelayRequest==='function'),perFragmentAck:true,finalCommitRepair:true};}};
+</script>
+<script id="acnet-tape">
+/* ==========================================================================
+   TAPE video for ACNET — the hellscreiber_tape_1.html iteration, adapted.
+   FM grayscale (default) + widened Hell tones, WAV in/out, live in/out.
+   Frequencies are bench-tuning starting points, not factory settings.
+   Adapted from the tape file only: element IDs prefixed tape-, entry
+   points exposed as window.tape*, animation loops gated on the tape
+   wrap inside the Hell tab being visible (identical behaviour
+   while the TAPE mode inside the Hell tab is open).
+   All processing on the main thread inside this file. No workers,
+   no network, no external files.
+   ========================================================================== */
+(function(){
+'use strict';
+
+// ======================== STATE ========================
+const S={
+  mode:'tx', W:120, H:90,
+  txMode:'fm', rxSource:'mic',
+  txRunning:false, txAudioEnabled:true,
+  rxRunning:false, rxAutoSync:true,
+  rxSens:0.20, rxNoiseGate:0.05,
+  rxScanlines:true, rxGrid:false, rxVignette:true,
+  rxX:0, rxY:0, rxSyncing:false,
+  rxCols:120, rxRows:90,
+  audioCtx:null, stream:null, micStream:null,
+  lastSyncTime:0, lastProcessTime:0,
+  rxState:'IDLE',
+  rxStateTimer:0,
+  syncStartTime:null,
+  syncEnergyCount:0,
+  frameStartTime:null,
+  lastValidFrameTime:0,
+  audioCtxResumeAttempts:0,
+  isHidden:false,
+  rxLocked:false, frameStartTime:0, lastFrameStart:0, framePeriodAvg:0,
+  frameCnt:0, consecutiveLocks:0, driftAcc:0,
+  lastSyncQuality:0, skipFrameCounter:0
+};
+
+// ======================== CONSTANTS ========================
+// Band is computed from the ACTUAL AudioContext sampleRate at runtime,
+// never hardcoded: a 48 kHz card gives ~22 kHz of usable band, a 96 kHz
+// card ~44 kHz. Guard band: top = 0.46 * sampleRate (Nyquist is 0.50).
+function bandTop(sr){ return Math.floor(0.46*(sr||48000)); }
+function getBandTop(){ return bandTop(getSampleRate()); }
+const BASE_FREQ = 800;            // Hell: lowest column tone
+const SYNC_FREQ = 4000;           // Hell sync tone
+const FM_SYNC_FREQ = 1000;        // FM sync tone (below the FM video band)
+const GAP_MS = 5;                   // silence before each frame's sync: a sharp,
+                                    // content-independent frame marker (and a clean
+                                    // gap for a tape deck between frames)
+// FM video band: brightness maps linearly from black to white across
+// most of the usable band. These are bench-tuning starting points,
+// not factory settings - adjust if your deck rolls off the top.
+function fmBlack(sr){ return Math.round(bandTop(sr)*0.18); }
+function fmWhite(sr){ return Math.round(bandTop(sr)*0.90); }
+// Hell spacing: widen to fill the band, floor 150 Hz (FFT resolution).
+function hellSpacing(W,sr){
+  sr=sr||getSampleRate();
+  if(W<=1)return 800;
+  return Math.max(150,Math.min(800,Math.floor((bandTop(sr)-BASE_FREQ)/(W-1))));
+}
+function getSpacing(W){return hellSpacing(W,getSampleRate());}
+function getMaxFreq(W){return BASE_FREQ+(W-1)*getSpacing(W);}
+function hellFits(W){return getMaxFreq(W)<=bandTop(getSampleRate())+1;}
+// Live RX analyser window: 1024 samples (~23 ms at 44.1 kHz) resolves the
+// tone spacing while smearing lines far less than the old 4096 window.
+function getFFTSize(W){return 1024;}
+function fmPxRate(){return parseInt($('tape-tx-pxrate').value)||22000;}
+
+function getSampleRate(){
+  const sr=S.audioCtx?S.audioCtx.sampleRate:0;
+  return (sr&&isFinite(sr)&&sr>0)?sr:48000;
+}
+
+function guardDiv(a,b,def){
+  b=+b;
+  if(!isFinite(b)||b===0)return def!==undefined?def:0;
+  const r=a/b;
+  return isFinite(r)?r:(def!==undefined?def:0);
+}
+
+// ======================== GLOBALS ========================
+let txTimeout=null;
+let nextFrameTime=0;
+let txFrameCount=0;
+
+let masterGain=null;
+let txAnalyser=null;
+let loopbackDest=null, rxSourceNode=null;
+
+let rxPollInterval=null;
+let micAnalyser=null,micDataArray=null;
+let silenceCnt=0,noiseFloor=5,signalCeil=80,calibrated=false;
+let noiseFloorEMA=5,signalCeilEMA=80;
+let syncEnergyHistory=[];
+let frameAmplitudes=[];
+let smoothedFrame = null;
+let prevFFTChecksum=0;
+
+const FFT_HISTORY_MAX=2400;
+let fftHistory=[];
+let fftHistoryIdx=0;
+let syncTimes=[];
+
+let currentVideoFileURL=null;
+
+const $=id=>document.getElementById(id);
+
+// ======================== DITHERING ========================
+const B2=[[0,2],[3,1]],B4=[[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
+function bayerDither(g,x,y,m,n){const t=((m[y%n][x%n]+0.5)/(n*n))*255;return g>t?255:0}
+function floydSteinberg(data,w,h){const d=new Float32Array(data),out=new Uint8ClampedArray(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,old=d[i],neu=old>127?255:0;out[i]=neu;const err=old-neu;if(x+1<w)d[i+1]+=err*7/16;if(y+1<h){if(x>0)d[i+w-1]+=err*3/16;d[i+w]+=err*5/16;if(x+1<w)d[i+w+1]+=err*1/16}}return out}
+function applyDither(gray,w,h,mode){if(mode==='none')return new Uint8ClampedArray(gray);if(mode==='threshold'){const o=new Uint8ClampedArray(gray);for(let i=0;i<o.length;i++)o[i]=o[i]>127?255:0;return o}if(mode==='bayer2'){const o=new Uint8ClampedArray(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++)o[y*w+x]=bayerDither(gray[y*w+x],x,y,B2,2);return o}if(mode==='bayer4'){const o=new Uint8ClampedArray(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++)o[y*w+x]=bayerDither(gray[y*w+x],x,y,B4,4);return o}if(mode==='floyd')return floydSteinberg(gray,w,h);return new Uint8ClampedArray(gray)}
+
+// ======================== UI ========================
+function setMode(m){
+  S.mode=m;
+  $('tape-tab-tx').classList.toggle('active',m==='tx');
+  $('tape-tab-rx').classList.toggle('active',m==='rx');
+  $('tape-panel-tx').classList.toggle('hidden',m!=='tx');
+  $('tape-panel-rx').classList.toggle('hidden',m!=='rx');
+  $('tape-controls-tx').classList.toggle('hidden',m!=='tx');
+  $('tape-controls-rx').classList.toggle('hidden',m!=='rx');
+  $('tape-status-mode').textContent=m==='tx'?'TX':'RX';
+  requestAnimationFrame(()=>resizeAll());
+}
+function updateLabel(id,lid,suffix){$(lid).textContent=$(id).value+suffix}
+function toggleTXAudio(){S.txAudioEnabled=!S.txAudioEnabled;$('tape-tx-audio-toggle').classList.toggle('on',S.txAudioEnabled)}
+function toggleRXAutoSync(){S.rxAutoSync=!S.rxAutoSync;$('tape-rx-autosync-toggle').classList.toggle('on',S.rxAutoSync)}
+function toggleRXScanlines(){S.rxScanlines=!S.rxScanlines;$('tape-rx-scanlines-toggle').classList.toggle('on',S.rxScanlines);$('tape-rx-canvas-wrap').classList.toggle('scanlines',S.rxScanlines)}
+function toggleRXGrid(){S.rxGrid=!S.rxGrid;$('tape-rx-grid-toggle').classList.toggle('on',S.rxGrid);$('tape-rx-canvas-wrap').classList.toggle('grid-overlay',S.rxGrid)}
+function toggleRXVignette(){S.rxVignette=!S.rxVignette;$('tape-rx-vignette-toggle').classList.toggle('on',S.rxVignette);$('tape-rx-canvas-wrap').classList.toggle('vignette',S.rxVignette)}
+
+function updateTXMode(){
+  S.txMode=$('tape-tx-mode').value;
+  $('tape-row-pxrate').classList.toggle('hidden',S.txMode!=='fm');
+  $('tape-row-linetime').classList.toggle('hidden',S.txMode!=='hell');
+  $('tape-tx-synchz-display').textContent = S.txMode==='fm' ? FM_SYNC_FREQ : SYNC_FREQ;
+  refreshResOptions();
+  updateEstFPS();
+}
+
+let refreshingRes=false;
+function refreshResOptions(){
+  if(refreshingRes)return;
+  refreshingRes=true;
+  try{
+    const sel=$('tape-tx-res');
+    const opt160=[...sel.options].find(o=>o.value==='160,120');
+    if(opt160){
+      const ok = S.txMode==='fm' || hellFits(160);
+      opt160.disabled=!ok;
+      opt160.textContent = ok ? '160x120' : '160x120 (needs 96 kHz card in Hell)';
+      if(!ok && sel.value==='160,120'){ sel.value='120,90'; updateTXRes(); }
+    }
+  }finally{ refreshingRes=false; }
+}
+
+function updateTXRes(){
+  const [v] = $('tape-tx-res').value.split(',').map(Number);
+  S.W=v;S.H=Math.round(v*0.75);S.rxCols=S.W;S.rxRows=S.H;
+  $('tape-tx-res-display').textContent=`${S.W}x${S.H}`;
+  initOffscreen();initRXImage();
+  updateEstFPS();
+}
+
+function updateEstFPS(){
+  const syncMs=parseInt($('tape-tx-syncms').value)||40;
+  const sr=getSampleRate();
+  $('tape-tx-band-display').textContent=Math.round(bandTop(sr))+' Hz @ '+Math.round(sr)+' Hz';
+  if(S.txMode==='fm'){
+    const px=fmPxRate();
+    const frameMs=GAP_MS+syncMs+S.W*S.H/px*1000;
+    const fps=guardDiv(1000,frameMs,0).toFixed(1);
+    $('tape-tx-est-fps').textContent=fps+' fps';
+    $('tape-tx-est-fps').style.color=fps>=2?'#2A2':fps>=1?'#CA3':'#C33';
+    $('tape-tx-minfreq-display').textContent=fmBlack(sr)+'Hz';
+    $('tape-tx-maxfreq-display').textContent=fmWhite(sr)+'Hz';
+    $('tape-tx-synchz-display').textContent=FM_SYNC_FREQ;
+    $('tape-rx-subcarriers').textContent=px+' px/s';
+  }else{
+    const lineMs=parseInt($('tape-tx-linetime').value)||15;
+    const frameMs=GAP_MS+syncMs+S.H*lineMs;
+    const fps=guardDiv(1000,frameMs,0).toFixed(1);
+    $('tape-tx-est-fps').textContent=fps+' fps';
+    $('tape-tx-est-fps').style.color=fps>=3?'#2A2':fps>=1?'#CA3':'#C33';
+    const spacing=getSpacing(S.W);
+    $('tape-tx-minfreq-display').textContent=BASE_FREQ+'Hz';
+    $('tape-tx-maxfreq-display').textContent=(BASE_FREQ+(S.W-1)*spacing)+'Hz';
+    $('tape-tx-synchz-display').textContent=SYNC_FREQ;
+    $('tape-rx-subcarriers').textContent=S.W+'x'+spacing+'Hz';
+  }
+  refreshResOptions();
+}
+
+function setTurbo(){
+  if(S.txMode==='fm'){
+    $('tape-tx-res').value='80,60';
+    updateTXRes();
+    $('tape-tx-pxrate').value=26000;
+    $('tape-tx-pxrate-val').textContent='26000';
+    $('tape-tx-syncms').value=30;
+    $('tape-tx-syncms-val').textContent='30ms';
+  }else{
+    $('tape-tx-res').value='20,15';
+    updateTXRes();
+    $('tape-tx-linetime').value=10;
+    $('tape-tx-linetime-val').textContent='10ms';
+    $('tape-tx-syncms').value=25;
+    $('tape-tx-syncms-val').textContent='25ms';
+  }
+  $('tape-tx-dither').value='threshold';
+  updateEstFPS();
+}
+
+// ======================== CANVAS ========================
+const video=$('tape-video'),txPreview=$('tape-tx-preview'),txSpec=$('tape-tx-spectrum'),txWater=$('tape-tx-waterfall'),rxCanvas=$('tape-rx-canvas'),rxSpec=$('tape-rx-spectrum'),rxWater=$('tape-rx-waterfall');
+const txSpecCtx=txSpec.getContext('2d'),txWaterCtx=txWater.getContext('2d'),rxSpecCtx=rxSpec.getContext('2d'),rxWaterCtx=rxWater.getContext('2d'),rxCtx=rxCanvas.getContext('2d');
+let txPreviewCtx=null,offCanvas=null,offCtx=null,txTempCanvas=null,txTempCtx=null;
+
+function resizeCanvasToContainer(canvas,capDPR){
+  const wrap=canvas.parentElement;
+  if(!wrap)return false;
+  const b=wrap.getBoundingClientRect();
+  if(b.width<=10||b.height<=10)return false;
+  const dpr=Math.min(window.devicePixelRatio||1,capDPR||2);
+  const w=Math.floor(b.width*dpr);
+  const h=Math.floor(b.height*dpr);
+  if(canvas.width!==w||canvas.height!==h){
+    canvas.width=w;canvas.height=h;
+    const ctx=canvas.getContext('2d');
+    if(ctx)ctx.imageSmoothingEnabled=false;
+    return true;
+  }
+  return false;
+}
+
+let resizeRaf=null;
+function resizeAll(){
+  if(resizeRaf)cancelAnimationFrame(resizeRaf);
+  resizeRaf=requestAnimationFrame(()=>{
+    try{
+      resizeCanvasToContainer(txSpec,2);
+      resizeCanvasToContainer(txWater,2);
+      resizeCanvasToContainer(rxSpec,2);
+      resizeCanvasToContainer(rxWater,2);
+      resizeCanvasToContainer(txPreview,2);
+      resizeCanvasToContainer(rxCanvas,2);
+      if(rxSmallCanvas&&rxSmallCanvas.width>0&&rxCanvas.width>0&&rxCanvas.height>0){
+        rxCtx.imageSmoothingEnabled=false;
+        rxCtx.drawImage(rxSmallCanvas,0,0,rxCanvas.width,rxCanvas.height);
+      }
+    }catch(e){console.error('Resize error',e);}
+    resizeRaf=null;
+  });
+}
+function initOffscreen(){
+  offCanvas=document.createElement('canvas');offCanvas.width=S.W;offCanvas.height=S.H;
+  offCtx=offCanvas.getContext('2d',{willReadFrequently:true});
+  txTempCanvas=document.createElement('canvas');txTempCanvas.width=S.W;txTempCanvas.height=S.H;
+  txTempCtx=txTempCanvas.getContext('2d');
+  resizeCanvasToContainer(txPreview,2);
+  txPreviewCtx=txPreview.getContext('2d');txPreviewCtx.imageSmoothingEnabled=false;
+}
+
+// ======================== VIDEO SOURCE (deepseek TX) ========================
+function stopCamera(){if(S.stream){S.stream.getTracks().forEach(t=>t.stop());S.stream=null;}video.srcObject=null;}
+function releaseVideoFile(){if(currentVideoFileURL){URL.revokeObjectURL(currentVideoFileURL);currentVideoFileURL=null;}video.src='';}
+
+async function startCamera(){
+  try{
+    releaseVideoFile();stopCamera();
+    S.stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:320},height:{ideal:240},facingMode:"user"}});
+    video.srcObject=S.stream;
+    await new Promise((resolve,reject)=>{
+      video.onloadedmetadata=resolve;
+      video.onerror=()=>reject(new Error('Video load error'));
+      setTimeout(()=>reject(new Error('Video timeout')),5000);
+    });
+    await video.play();
+    $('tape-tx-start-overlay').classList.add('hidden');
+    $('tape-tx-source-name').textContent='Camera';
+    if(!offCanvas)initOffscreen();
+    resizeAll();
+  }catch(e){alert('Camera error: '+e.message)}
+}
+
+function onVideoFileSelected(e){
+  const file=e.target.files[0];
+  if(!file)return;
+  stopCamera();releaseVideoFile();
+  const url=URL.createObjectURL(file);
+  currentVideoFileURL=url;
+  video.srcObject=null;
+  video.src=url;
+  video.loop=true;
+  video.play().then(()=>{
+    $('tape-tx-start-overlay').classList.add('hidden');
+    $('tape-tx-source-name').textContent=file.name;
+    if(!offCanvas)initOffscreen();
+    resizeAll();
+  }).catch(()=>releaseVideoFile());
+}
+
+// ======================== TX AUDIO ENGINE (tape) ========================
+// Both modes synthesize PCM frame buffers and schedule them with
+// AudioBufferSourceNode. The recorded WAV is literally the transmitted
+// samples, so tape capture is exact.
+function initAudio(){
+  if(!S.audioCtx)S.audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  if(S.audioCtx.state==='suspended')S.audioCtx.resume();
+}
+
+function initTXAudio(){
+  if(!S.audioCtx)S.audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  if(S.audioCtx.state==='suspended')S.audioCtx.resume();
+  if(!masterGain){
+    masterGain=S.audioCtx.createGain();
+    masterGain.gain.value=1.0;
+    txAnalyser=S.audioCtx.createAnalyser();
+    txAnalyser.fftSize=8192;
+    txAnalyser.smoothingTimeConstant=0.0;
+    masterGain.connect(txAnalyser);
+    txAnalyser.connect(S.audioCtx.destination);
+  }
+  updateEstFPS();
+}
+
+// Persistent tone phase (the original ran its oscillators continuously,
+// so phases never reset between frames).
+let txPhaseCols=[], txPhaseSync=0, txPhaseFM=0;
+let txSources=[];
+function resetTXPhase(){ txPhaseCols=[]; txPhaseSync=0; txPhaseFM=0; }
+function destroySubcarriers(){
+  txSources.forEach(s=>{ try{ s.stop(); s.disconnect(); }catch(e){} });
+  txSources=[];
+}
+
+// Hell frame: sync tone, then one line at a time, each line a chord of
+// tones (one per column). Column phasors rotate continuously.
+function buildHellFramePCM(dithered,W,H,lineMs,syncMs,sr){
+  const gapN=Math.round(GAP_MS/1000*sr);
+  const syncN=Math.round(syncMs/1000*sr);
+  const lineN=Math.round(lineMs/1000*sr);
+  const total=gapN+syncN+H*lineN;
+  const out=new Float32Array(total);
+  const spacing=getSpacing(W);
+  const amp=0.8/W;
+  // Gap: silence, then the sync starts at peak phase (cosine) so its
+  // envelope rises in one sample - the RX anchors the frame on that edge.
+  // syncMs at 4000 Hz is an integer number of cycles, so the sync ends at
+  // the same phase it started and the line tones continue without a click.
+  txPhaseSync=Math.PI/2;
+  for(let n=0;n<syncN;n++){
+    out[gapN+n]=0.35*Math.sin(txPhaseSync);
+    txPhaseSync+=2*Math.PI*SYNC_FREQ/sr;
+  }
+  const dc=new Float64Array(W), ds=new Float64Array(W), dph=new Float64Array(W);
+  for(let x=0;x<W;x++){
+    if(txPhaseCols[x]===undefined)txPhaseCols[x]=0;
+    const f=BASE_FREQ+x*spacing;
+    dph[x]=2*Math.PI*f/sr;
+    dc[x]=Math.cos(dph[x]); ds[x]=Math.sin(dph[x]);
+  }
+  let idx=gapN+syncN;
+  for(let y=0;y<H;y++){
+    const active=[];
+    for(let x=0;x<W;x++)if(dithered[y*W+x]>0)active.push(x);
+    const cx=new Float64Array(active.length), sx=new Float64Array(active.length);
+    for(let k=0;k<active.length;k++){
+      const x=active[k];
+      cx[k]=Math.cos(txPhaseCols[x]); sx[k]=Math.sin(txPhaseCols[x]);
+    }
+    for(let n=0;n<lineN;n++){
+      let s=0;
+      for(let k=0;k<active.length;k++){
+        s+=sx[k];
+        const x=active[k];
+        const ncx=cx[k]*dc[x]-sx[k]*ds[x], nsx=sx[k]*dc[x]+cx[k]*ds[x];
+        cx[k]=ncx; sx[k]=nsx;
+      }
+      out[idx++]=s*amp;
+    }
+    for(let k=0;k<active.length;k++){
+      const x=active[k];
+      txPhaseCols[x]=Math.atan2(sx[k],cx[k]);
+    }
+    for(let x=0;x<W;x++){
+      if(dithered[y*W+x]<=0)txPhaseCols[x]+=dph[x]*lineN;
+    }
+  }
+  return out;
+}
+
+// FM frame: sync tone below the video band, then brightness as frequency.
+// Phase is continuous across pixels and frames (true FM).
+function buildFMFramePCM(gray,W,H,pxRate,syncMs,sr){
+  const gapN=Math.round(GAP_MS/1000*sr);
+  const syncN=Math.round(syncMs/1000*sr);
+  const pxS=sr/pxRate, totalPx=W*H;
+  const total=gapN+syncN+Math.ceil(totalPx*pxS);
+  const out=new Float32Array(total);
+  const f0=fmBlack(sr), f1=fmWhite(sr);
+  // Gap: silence, then the sync starts at peak phase so its envelope
+  // rises in one sample. syncMs at 1000 Hz is an integer number of
+  // cycles, so the sync ends at the same phase and pixels continue cleanly.
+  txPhaseFM=Math.PI/2;
+  let idx=gapN;
+  for(let n=0;n<syncN;n++){ out[idx++]=0.7*Math.sin(txPhaseFM); txPhaseFM+=2*Math.PI*FM_SYNC_FREQ/sr; }
+  for(let p=0;p<totalPx;p++){
+    const f=f0+(f1-f0)*(gray[p]/255);
+    const dph=2*Math.PI*f/sr;
+    const nS=Math.round((p+1)*pxS)-Math.round(p*pxS);
+    for(let k=0;k<nS&&idx<total;k++){ out[idx++]=0.7*Math.sin(txPhaseFM); txPhaseFM+=dph; }
+  }
+  return out.subarray(0,idx);
+}
+
+function scheduleFrameAt(t){
+  if(!S.txRunning||!video.videoWidth)return;
+  const W=S.W,H=S.H;
+  const syncMs=parseInt($('tape-tx-syncms').value)||40;
+  const sr=getSampleRate();
+  offCtx.drawImage(video,0,0,W,H);
+  const data=offCtx.getImageData(0,0,W,H).data;
+  const gray=new Float32Array(W*H);
+  for(let i=0;i<W*H;i++)gray[i]=0.299*data[i*4]+0.587*data[i*4+1]+0.114*data[i*4+2];
+  let pcm, shown;
+  if(S.txMode==='fm'){
+    pcm=buildFMFramePCM(gray,W,H,fmPxRate(),syncMs,sr);
+    shown=gray;
+  }else{
+    const ditherMode=$('tape-tx-dither').value;
+    const dithered=applyDither(gray,W,H,ditherMode);
+    const lineMs=parseInt($('tape-tx-linetime').value)||15;
+    pcm=buildHellFramePCM(dithered,W,H,lineMs,syncMs,sr);
+    shown=dithered;
+  }
+  const previewImg=txTempCtx.createImageData(W,H);
+  for(let i=0;i<W*H;i++){
+    const v=Math.round(shown[i]);
+    previewImg.data[i*4]=previewImg.data[i*4+1]=previewImg.data[i*4+2]=v;
+    previewImg.data[i*4+3]=255;
+  }
+  txTempCtx.putImageData(previewImg,0,0);
+  if(txPreview.width>0&&txPreview.height>0){
+    txPreviewCtx.imageSmoothingEnabled=false;
+    txPreviewCtx.drawImage(txTempCanvas,0,0,txPreview.width,txPreview.height);
+  }
+  $('tape-status-cols').textContent=W;
+  $('tape-status-rows').textContent=H;
+  $('tape-status-state').textContent='TX';
+  const lastFrame={mode:S.txMode,W,H,data:new Uint8ClampedArray(shown.length)};
+  for(let i=0;i<shown.length;i++)lastFrame.data[i]=Math.round(shown[i]);
+  window.__helltape.lastTxFrame=lastFrame;
+  if(!S.txAudioEnabled)return;
+  const buf=S.audioCtx.createBuffer(1,pcm.length,sr);
+  buf.getChannelData(0).set(pcm);
+  const bsrc=S.audioCtx.createBufferSource();
+  bsrc.buffer=buf; bsrc.connect(masterGain);
+  bsrc.start(t);
+  txSources.push(bsrc);
+  bsrc.onended=()=>{ const i=txSources.indexOf(bsrc); if(i>=0)txSources.splice(i,1); };
+  txFrameCount++;
+  const frameDurationMs = S.txMode==='fm' ? GAP_MS + syncMs + W*H/fmPxRate()*1000 : GAP_MS + syncMs + H*(parseInt($('tape-tx-linetime').value)||15);
+  const fps=guardDiv(1000,frameDurationMs,0).toFixed(1);
+  $('tape-status-fps').textContent=fps;
+  $('tape-tx-freq-display').textContent=S.txMode==='fm'?'FM':'MULTI';
+}
+
+function preciseTXLoop(){
+  if(!S.txRunning)return;
+  const now=S.audioCtx.currentTime;
+  const syncMs=parseInt($('tape-tx-syncms').value)||40;
+  const frameSec = S.txMode==='fm'
+    ? (GAP_MS + syncMs + S.W*S.H/fmPxRate()*1000)/1000
+    : (GAP_MS + syncMs + S.H*(parseInt($('tape-tx-linetime').value)||15))/1000;
+  while(nextFrameTime<now+0.15){
+    if(nextFrameTime<now)nextFrameTime=now+0.005;
+    scheduleFrameAt(nextFrameTime);
+    nextFrameTime+=frameSec;
+  }
+  txTimeout=setTimeout(preciseTXLoop,25);
+}
+
+function toggleTXRun(){
+  initTXAudio();
+  const btn=$('tape-btn-tx-run');
+  if(!S.txRunning){
+    S.txRunning=true;btn.textContent='STOP TX';btn.classList.add('active-state');$('tape-led-tx').classList.add('on-tx');
+    resetTXPhase();
+    nextFrameTime=S.audioCtx.currentTime+0.05;
+    preciseTXLoop();
+  }else{
+    S.txRunning=false;btn.textContent='START TX';btn.classList.remove('active-state');$('tape-led-tx').classList.remove('on-tx');
+    if(txTimeout){clearTimeout(txTimeout);txTimeout=null;}
+    destroySubcarriers();
+    $('tape-status-state').textContent='IDLE';
+  }
+}
+
+// ======================== WAV RECORDER ========================
+// Taps the TX master gain and records exactly what is transmitted.
+let wavTap=null, wavTapZero=null, wavChunks=[], wavRecSamples=0, wavRecording=false, wavRecTimer=null;
+function ensureWavTap(){
+  initTXAudio();
+  if(wavTap)return;
+  wavTap=S.audioCtx.createScriptProcessor(4096,1,1);
+  wavTap.onaudioprocess=e=>{
+    if(!wavRecording)return;
+    const ch=e.inputBuffer.getChannelData(0);
+    wavChunks.push(new Float32Array(ch));
+    wavRecSamples+=ch.length;
+  };
+  wavTapZero=S.audioCtx.createGain(); wavTapZero.gain.value=0;
+  masterGain.connect(wavTap); wavTap.connect(wavTapZero); wavTapZero.connect(S.audioCtx.destination);
+}
+function toggleWavRecord(){
+  ensureWavTap();
+  const btn=$('tape-btn-wav-rec');
+  if(!wavRecording){
+    wavChunks=[]; wavRecSamples=0; wavRecording=true;
+    btn.textContent='■ STOP & SAVE WAV'; btn.classList.add('active-state');
+    $('tape-wav-rec-status').textContent='recording 0.0s';
+    wavRecTimer=setInterval(()=>{ $('tape-wav-rec-status').textContent='recording '+(wavRecSamples/getSampleRate()).toFixed(1)+'s'; },200);
+  }else{
+    wavRecording=false; clearInterval(wavRecTimer); wavRecTimer=null;
+    btn.textContent='● REC WAV'; btn.classList.remove('active-state');
+    saveWav();
+  }
+}
+function encodeWav(samples,sr,meta){
+  const j=new TextEncoder().encode(JSON.stringify(meta));
+  const jpad=j.length+(j.length%2);
+  const dataBytes=samples.length*2;
+  const total=12+8+16+8+jpad+8+dataBytes;
+  const b=new ArrayBuffer(total); const v=new DataView(b); let o=0;
+  const ws=s=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i)); o+=s.length;};
+  const u32=x=>{v.setUint32(o,x,true); o+=4;};
+  const u16=x=>{v.setUint16(o,x,true); o+=2;};
+  ws('RIFF'); u32(total-8); ws('WAVE');
+  ws('fmt '); u32(16); u16(1); u16(1); u32(sr); u32(sr*2); u16(2); u16(16);
+  ws('HELL'); u32(j.length);
+  new Uint8Array(b,o,j.length).set(j); o+=jpad;
+  ws('data'); u32(dataBytes);
+  for(let i=0;i<samples.length;i++)v.setInt16(o+i*2,Math.max(-32768,Math.min(32767,Math.round(samples[i]*32767))),true);
+  return new Blob([b],{type:'audio/wav'});
+}
+function saveWav(){
+  const sr=getSampleRate();
+  const flat=new Float32Array(wavRecSamples);
+  let off=0; for(const c of wavChunks){ flat.set(c,off); off+=c.length; }
+  const meta={app:'hellscreiber-tape-1',mode:S.txMode,W:S.W,H:S.H,
+    lineMs:parseInt($('tape-tx-linetime').value)||15, syncMs:parseInt($('tape-tx-syncms').value)||40,
+    pxRate:parseInt($('tape-tx-pxrate').value)||22000, gapMs:GAP_MS, sr};
+  const blob=encodeWav(flat,sr,meta);
+  window.__helltape.lastWavBlob=blob;
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  const d=new Date(), p=n=>String(n).padStart(2,'0');
+  a.href=url; a.download=`hellscreiber_tape_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.wav`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),5000);
+  $('tape-wav-rec-status').textContent=`saved ${(wavRecSamples/sr).toFixed(1)}s ${(blob.size/1024).toFixed(0)} KB`;
+}
+
+// ======================== FFT UTILITIES (hellscreibertext5 RX) ========================
+function interpAmp(spectrum,bin){
+  const len=spectrum.length;
+  let sum=spectrum[bin],cnt=1;
+  if(bin>0){sum+=spectrum[bin-1]*0.5;cnt+=0.5;}
+  if(bin<len-1){sum+=spectrum[bin+1]*0.5;cnt+=0.5;}
+  return Math.max(0,sum/cnt);
+}
+
+function getBinClamped(freq,sampleRate,fftSize){
+  const bin=Math.round(freq*fftSize/guardDiv(sampleRate,1,48000));
+  return Math.max(0,Math.min(fftSize/2-1,bin));
+}
+
+// ======================== OFFLINE DSP (WAV decode) ========================
+// Radix-2 FFT on Float64Array (forward/inverse).
+function fftRadix2(re,im,invert){
+  const n=re.length;
+  for(let i=1,j=0;i<n;i++){
+    let bit=n>>1;
+    for(;j&bit;bit>>=1)j^=bit;
+    j^=bit;
+    if(i<j){ const tr=re[i];re[i]=re[j];re[j]=tr; const ti=im[i];im[i]=im[j];im[j]=ti; }
+  }
+  for(let len=2;len<=n;len<<=1){
+    const ang=2*Math.PI/len*(invert?1:-1);
+    const wr=Math.cos(ang), wi=Math.sin(ang);
+    for(let i=0;i<n;i+=len){
+      let cwr=1,cwi=0;
+      for(let j=0;j<len/2;j++){
+        const ur=re[i+j], ui=im[i+j];
+        const vr=re[i+j+len/2]*cwr-im[i+j+len/2]*cwi;
+        const vi=re[i+j+len/2]*cwi+im[i+j+len/2]*cwr;
+        re[i+j]=ur+vr; im[i+j]=ui+vi;
+        re[i+j+len/2]=ur-vr; im[i+j+len/2]=ui-vi;
+        const nwr=cwr*wr-cwi*wi; cwi=cwr*wi+cwi*wr; cwr=nwr;
+      }
+    }
+  }
+  if(invert){ for(let i=0;i<n;i++){ re[i]/=n; im[i]/=n; } }
+}
+function nextPow2(n){ let p=1; while(p<n)p<<=1; return p; }
+
+// Hilbert instantaneous frequency of one segment.
+function hilbertInstFreqSeg(x,sr){
+  const n=nextPow2(x.length);
+  const re=new Float64Array(n), im=new Float64Array(n);
+  re.set(x);
+  fftRadix2(re,im,false);
+  for(let i=1;i<n/2;i++){ re[i]*=2; im[i]*=2; }
+  for(let i=n/2+1;i<n;i++){ re[i]=0; im[i]=0; }
+  fftRadix2(re,im,true);
+  const freq=new Float64Array(x.length);
+  let prev=Math.atan2(im[0],re[0]);
+  for(let i=1;i<x.length;i++){
+    const ph=Math.atan2(im[i],re[i]);
+    let d=ph-prev;
+    while(d>Math.PI)d-=2*Math.PI;
+    while(d<-Math.PI)d+=2*Math.PI;
+    freq[i]=d*sr/(2*Math.PI);
+    prev=ph;
+  }
+  freq[0]=freq[1];
+  return freq;
+}
+// Block Hilbert over a long buffer (block edges discarded).
+function hilbertInstFreq(pcm,sr){
+  const N=pcm.length, BS=32768, OV=8192;
+  if(N<=BS)return hilbertInstFreqSeg(pcm,sr);
+  const out=new Float64Array(N);
+  for(let start=0;start<N;start+=BS-OV){
+    const end=Math.min(N,start+BS);
+    const f=hilbertInstFreqSeg(pcm.subarray(start,end),sr);
+    const a=start>0?OV/2:0, b=end<N?end-start-OV/2:end-start;
+    for(let i=a;i<b;i++)out[start+i]=f[i];
+  }
+  return out;
+}
+function smoothCentered(arr,win){
+  const out=new Float64Array(arr.length), half=Math.floor(win/2);
+  let acc=0;
+  for(let i=0;i<arr.length;i++){
+    acc+=arr[i];
+    if(i>=win)acc-=arr[i-win];
+    const c=i-half;
+    if(c>=0)out[c]=acc/Math.min(i+1,win);
+  }
+  for(let i=0;i<half;i++)out[arr.length-1-i]=out[arr.length-1-half]||arr[arr.length-1];
+  return out;
+}
+
+// Analytic-signal envelope (same block structure as hilbertInstFreq).
+// Refine a coarsely-detected sync start to the gap->sync rising edge,
+// read straight off the raw PCM. The TX puts GAP_MS of silence before
+// every sync and starts the sync at peak phase, so the first sync sample
+// is loud (FM 0.7, Hell 0.35) right after exact silence. This is
+// sample-accurate: the earlier Hilbert-envelope / RMS-envelope
+// refinements smeared the edge and biased the anchor by up to ~7
+// samples (FM) / ~0.4 lines (Hell). The 3 ms sustain requirement
+// rejects the brief quiet dips of a tone's zero crossings (a tone is
+// never quiet for 3 ms; only the gap is). Returns the input unchanged
+// if no sustained gap is found nearby (files recorded without a gap).
+function refineSyncStartPCM(pcm,syncStart,sr,loudTh){
+  const back=Math.round(0.020*sr), fwd=Math.round(0.010*sr);
+  const lo=Math.max(0,syncStart-back), hi=Math.min(pcm.length-1,syncStart+fwd);
+  const minRun=Math.round(0.003*sr), quietTh=0.05;
+  let best=-1, bestDist=Infinity;
+  for(let j=lo+minRun;j<=hi;j++){
+    if(Math.abs(pcm[j])>=loudTh&&Math.abs(pcm[j-1])<quietTh){
+      let low=true;
+      for(let k=1;k<=minRun;k++){ if(Math.abs(pcm[j-k])>=quietTh){ low=false; break; } }
+      if(low){
+        const d=Math.abs(j-syncStart);
+        if(d<bestDist){ bestDist=d; best=j; }
+      }
+    }
+  }
+  return best>=0?best:syncStart;
+}
+// Otsu's threshold for one line of magnitudes: the value that best
+// separates the line's values into a dark and a bright cluster
+// (maximises between-class variance). Used by the Hell renderer, where
+// a single global threshold cannot work.
+function otsuThreshold(values){
+  // Winsorize first: cap every value at the 95th percentile. One column
+  // sits almost exactly on the 4000 Hz sync tone, so the sync leaks
+  // into its bin and that column reads ~5-10x the real tone magnitude.
+  // Unclipped, that single outlier dominates Otsu's between-class
+  // variance and pulls the threshold above all real signal (a line
+  // then renders almost entirely black, or its complement white).
+  // Clipping the top 5% removes the outlier's leverage without moving
+  // any real bright pixel below the threshold.
+  const _s=[...values].sort((a,b)=>a-b);
+  const _cap=_s[Math.min(_s.length-1,Math.floor(_s.length*0.95))];
+  values=values.map(v=>Math.min(v,_cap));
+  let mn=Infinity,mx=-Infinity;
+  for(const v of values){ if(v<mn)mn=v; if(v>mx)mx=v; }
+  if(mx-mn<1e-9)return (mn+mx)/2;
+  const NB=64, hist=new Array(NB).fill(0);
+  for(const v of values){ const b=Math.min(NB-1,Math.floor((v-mn)/(mx-mn)*NB)); hist[b]++; }
+  const n=values.length;
+  let sumT=0; for(let b=0;b<NB;b++)sumT+=hist[b]*(mn+(b+0.5)/NB*(mx-mn));
+  let bestT=(mn+mx)/2, bestVar=-1, w0=0, sum0=0;
+  for(let b=0;b<NB;b++){
+    w0+=hist[b]; sum0+=hist[b]*(mn+(b+0.5)/NB*(mx-mn));
+    const w1=n-w0; if(w0===0||w1===0)continue;
+    const m0=sum0/w0, m1=(sumT-sum0)/w1;
+    const vb=w0*w1*(m0-m1)*(m0-m1);
+    if(vb>bestVar){ bestVar=vb; bestT=mn+(b+1)/NB*(mx-mn); }
+  }
+  return bestT;
+}
+
+// FM offline decode: find every sync run, slice pixels, return gray frames.
+function fmDecodeBuffer(pcm,sr,params){
+  const W=params.W,H=params.H,pxRate=params.pxRate,syncMs=params.syncMs;
+  const syncN=Math.round(syncMs/1000*sr), pxS=sr/pxRate;
+  const f0=fmBlack(sr), f1=fmWhite(sr);
+  const freq=hilbertInstFreq(pcm,sr);
+  const win=Math.max(1,Math.round(pxS*0.8));
+  const sm=smoothCentered(freq,win);
+  const frames=[]; let syncsFound=0;
+  let searchFrom=0;
+  const need=Math.round(syncMs/1000*sr*0.5);
+  while(true){
+    let syncEnd=-1,run=0;
+    for(let i=searchFrom;i<sm.length;i++){
+      if(Math.abs(sm[i]-FM_SYNC_FREQ)<250){ run++; if(run>=need){ syncEnd=i; break; } }
+      else run=0;
+    }
+    if(syncEnd<0)break;
+    syncsFound++;
+    let syncStart=syncEnd;
+    while(syncStart>0&&Math.abs(sm[syncStart-1]-FM_SYNC_FREQ)<300)syncStart--;
+    // Refine the anchor to the gap->sync rising edge (sample-accurate).
+    syncStart=refineSyncStartPCM(pcm,syncStart,sr,0.2);
+    const frameT0=syncStart+syncN;
+    if(frameT0+W*H*pxS-pxS>sm.length)break;
+    const gray=new Float32Array(W*H);
+    for(let p=0;p<W*H;p++){
+      const c=frameT0+Math.round((p+0.5)*pxS);
+      let s=0,cnt=0;
+      for(let k=-1;k<=1;k++){ const i=c+k; if(i>=0&&i<sm.length){ s+=sm[i]; cnt++; } }
+      const f=cnt?s/cnt:sm[Math.max(0,Math.min(sm.length-1,c))];
+      gray[p]=Math.max(0,Math.min(255,(f-f0)/(f1-f0)*255));
+    }
+    frames.push({W,H,gray});
+    searchFrom=frameT0+Math.round(W*H*pxS);
+  }
+  return {frames,syncsFound};
+}
+
+// Hell offline decode: two-pass sliding FFT (sync energy first, then lines).
+function hellDecodeBuffer(pcm,sr,params){
+  const W=params.W,H=params.H,lineMs=params.lineMs,syncMs=params.syncMs;
+  const WIN=1024, HOP=Math.max(32,Math.round(sr*0.002));
+  const spacing=hellSpacing(W,sr);
+  const binHz=sr/WIN;
+  const syncBin=Math.round(SYNC_FREQ/binHz);
+  const colBin=x=>Math.round((BASE_FREQ+x*spacing)/binHz);
+  const hann=new Float64Array(WIN);
+  for(let i=0;i<WIN;i++)hann[i]=0.5*(1-Math.cos(2*Math.PI*i/(WIN-1)));
+  const re=new Float64Array(WIN), im=new Float64Array(WIN);
+  function spectrumAt(start,out){
+    re.fill(0); im.fill(0);
+    for(let i=0;i<WIN;i++)re[i]=pcm[start+i]*hann[i];
+    fftRadix2(re,im,false);
+    for(let i=0;i<WIN/2;i++)out[i]=Math.hypot(re[i],im[i]);
+  }
+  const nSpec=Math.max(0,Math.floor((pcm.length-WIN)/HOP)+1);
+  const syncE=new Float32Array(nSpec);
+  const mags=new Float64Array(WIN/2);
+  for(let s=0;s<nSpec;s++){
+    spectrumAt(s*HOP,mags);
+    let a=0;
+    for(let b=syncBin-2;b<=syncBin+2;b++)a+=mags[b];
+    syncE[s]=a/5;
+  }
+  let mx=0; for(let i=0;i<nSpec;i++)if(syncE[i]>mx)mx=syncE[i];
+  const th=mx*0.4;
+  const syncN=Math.round(syncMs/1000*sr);
+  const frames=[]; let syncsFound=0;
+  let s=0;
+  while(s<nSpec){
+    while(s<nSpec&&syncE[s]<th)s++;
+    if(s>=nSpec)break;
+    syncsFound++;
+    let e=s; while(e<nSpec&&syncE[e]>=th*0.7)e++;
+    // Coarse sync centre from the run, then refine to the gap edge.
+    const approxSyncStart=Math.round(((s+e)/2*HOP+WIN/2)-syncN/2);
+    const syncStart=refineSyncStartPCM(pcm,approxSyncStart,sr,0.15);
+    const frameT0=(syncStart+syncN)/sr;
+    if(frameT0+H*lineMs/1000>pcm.length/sr)break;
+    const lines=[];
+    for(let k=0;k<H;k++){
+      const lt0=frameT0+k*(lineMs/1000), lt1=lt0+lineMs/1000;
+      const lineAmps=new Array(W).fill(0);
+      let cnt=0;
+      const s0=Math.max(0,Math.floor((lt0*sr-WIN/2)/HOP)), s1=Math.min(nSpec-1,Math.ceil((lt1*sr-WIN/2)/HOP));
+      for(let si=s0;si<=s1;si++){
+        const t=(si*HOP+WIN/2)/sr;
+        if(t<lt0||t>=lt1)continue;
+        spectrumAt(si*HOP,mags);
+        for(let x=0;x<W;x++){
+          const b=colBin(x);
+          lineAmps[x]+=(mags[b-1]*0.5+mags[b]+mags[b+1]*0.5)/2;
+        }
+        cnt++;
+      }
+      if(cnt===0){
+        const mid=(lt0+lt1)/2;
+        const si=Math.max(0,Math.min(nSpec-1,Math.round((mid*sr-WIN/2)/HOP)));
+        spectrumAt(si*HOP,mags);
+        for(let x=0;x<W;x++){
+          const b=colBin(x);
+          lineAmps[x]=(mags[b-1]*0.5+mags[b]+mags[b+1]*0.5)/2;
+        }
+        cnt=1;
+      }
+      for(let x=0;x<W;x++)lineAmps[x]/=cnt;
+      lines.push(lineAmps);
+    }
+    frames.push({W,H,lines});
+    // Resume from the end of the frame just decoded, not +frameSec from
+    // the sync (the old skip landed ~40 ms past the next sync's start,
+    // i.e. at/past its end, and skipped frames).
+    s=Math.max(e+1,Math.ceil(((frameT0+H*lineMs/1000)*sr-WIN/2)/HOP));
+  }
+  return {frames,syncsFound};
+}
+
+// Render an absolute grayscale frame (FM). No percentile normalization:
+// the gray values are already absolute.
+function renderGrayFrame(gray,W,H){
+  const dither=$('tape-rx-dither').value;
+  const finalBuf=new Uint8ClampedArray(W*H);
+  for(let k=0;k<H;k++)for(let x=0;x<W;x++){
+    const i=k*W+x;
+    let pv=gray[i];
+    if(dither==='threshold')pv=pv>127?255:0;
+    else if(dither==='bayer2')pv=bayerDither(pv,x,k,B2,2);
+    else if(dither==='bayer4')pv=bayerDither(pv,x,k,B4,4);
+    finalBuf[i]=Math.round(Math.max(0,Math.min(255,pv)));
+  }
+  const SMOOTH_ALPHA=0.5;
+  if(!smoothedFrame||smoothedFrame.length!==W*H){
+    smoothedFrame=new Float32Array(W*H);
+    for(let i=0;i<W*H;i++)smoothedFrame[i]=finalBuf[i];
+  }else{
+    for(let i=0;i<W*H;i++)smoothedFrame[i]=smoothedFrame[i]*(1-SMOOTH_ALPHA)+finalBuf[i]*SMOOTH_ALPHA;
+  }
+  for(let i=0;i<W*H;i++){
+    const o=i*4;
+    if(o+3<rxImageData.data.length){
+      const v=Math.round(smoothedFrame[i]);
+      rxImageData.data[o]=rxImageData.data[o+1]=rxImageData.data[o+2]=v;
+      rxImageData.data[o+3]=255;
+    }
+  }
+  rxSmallCtx.putImageData(rxImageData,0,0);
+  if(rxCanvas.width>0&&rxCanvas.height>0){
+    rxCtx.imageSmoothingEnabled=false;
+    rxCtx.drawImage(rxSmallCanvas,0,0,rxCanvas.width,rxCanvas.height);
+  }
+}
+
+// ======================== WAV IMPORT ========================
+function readHellChunk(ab){
+  try{
+    const v=new DataView(ab);
+    const s=o=>String.fromCharCode(v.getUint8(o),v.getUint8(o+1),v.getUint8(o+2),v.getUint8(o+3));
+    if(s(0)!=='RIFF'||s(8)!=='WAVE')return null;
+    let o=12;
+    while(o+8<=ab.byteLength){
+      const id=s(o), size=v.getUint32(o+4,true);
+      if(id==='HELL'){
+        const j=new TextDecoder().decode(new Uint8Array(ab,o+8,size));
+        return JSON.parse(j);
+      }
+      o+=8+size+(size%2);
+    }
+  }catch(e){}
+  return null;
+}
+function setModeParams(p){
+  if(p.mode==='fm'||p.mode==='hell'){ $('tape-tx-mode').value=p.mode; updateTXMode(); }
+  const key=p.W+','+p.H;
+  if([...$('tape-tx-res').options].some(o=>o.value===key)){ $('tape-tx-res').value=key; updateTXRes(); }
+  else{
+    S.W=p.W; S.H=p.H; S.rxCols=p.W; S.rxRows=p.H;
+    $('tape-tx-res-display').textContent=key; initOffscreen(); initRXImage();
+  }
+  if(p.lineMs){ $('tape-tx-linetime').value=p.lineMs; $('tape-tx-linetime-val').textContent=p.lineMs+'ms'; }
+  if(p.syncMs){ $('tape-tx-syncms').value=p.syncMs; $('tape-tx-syncms-val').textContent=p.syncMs+'ms'; }
+  if(p.pxRate){ $('tape-tx-pxrate').value=p.pxRate; $('tape-tx-pxrate-val').textContent=p.pxRate; }
+  updateEstFPS();
+}
+function onWavFileSelected(e){
+  const file=e.target.files[0];
+  if(!file)return;
+  $('tape-wav-status').textContent='decoding '+file.name+'…';
+  decodeWavFile(file);
+}
+async function decodeWavFile(file){
+  try{
+    initAudio();
+    const ab=await file.arrayBuffer();
+    const meta=readHellChunk(ab);
+    const audioBuf=await S.audioCtx.decodeAudioData(ab.slice(0));
+    const sr=audioBuf.sampleRate;
+    const pcm=audioBuf.getChannelData(0);
+    const params=meta||{mode:S.txMode,W:S.W,H:S.H,
+      lineMs:parseInt($('tape-tx-linetime').value)||15, syncMs:parseInt($('tape-tx-syncms').value)||40,
+      pxRate:parseInt($('tape-tx-pxrate').value)||22000, gapMs:GAP_MS};
+    if(meta)setModeParams(params);
+    S.rxCols=params.W; S.rxRows=params.H; initRXImage();
+    let res;
+    if(params.mode==='fm')res=fmDecodeBuffer(pcm,sr,params);
+    else res=hellDecodeBuffer(pcm,sr,params);
+    $('tape-wav-status').textContent=`${res.frames.length} frame(s), ${res.syncsFound} sync(s)`;
+    window.__helltape.lastWavDecode=res;
+    playDecodedFrames(res.frames);
+  }catch(err){
+    $('tape-wav-status').textContent='decode error: '+err.message;
+  }
+}
+function playDecodedFrames(frames){
+  if(!frames.length)return;
+  let i=0;
+  const show=()=>{
+    if(i>=frames.length)return;
+    const f=frames[i];
+    S.rxCols=f.W; S.rxRows=f.H; initRXImage();
+    if(f.gray)renderGrayFrame(f.gray,f.W,f.H);
+    else renderFrame(f.lines,f.W,f.H);
+    $('tape-rx-res-display').textContent=`${f.W}x${f.H} · ${i+1}/${frames.length}`;
+    $('tape-status-state').textContent='FRAME_OK';
+    i++;
+    if(i<frames.length)setTimeout(show,150);
+  };
+  show();
+}
+
+// ======================== MICROPHONE (hellscreibertext5 RX) ========================
+function setupRXAnalyser(srcNode){
+  rxSourceNode=srcNode;
+  micAnalyser=S.audioCtx.createAnalyser();
+  micAnalyser.fftSize=getFFTSize(S.rxCols);
+  micAnalyser.smoothingTimeConstant=0.0;
+  srcNode.connect(micAnalyser);
+  micDataArray=new Uint8Array(micAnalyser.frequencyBinCount);
+  $('tape-rx-start-overlay').classList.add('hidden');
+  initRXImage();resizeAll();autoCalibrate();
+  updateEstFPS();
+}
+
+async function startMicrophone(){
+  try{
+    if(!S.audioCtx)S.audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+    if(S.audioCtx.state==='suspended')await S.audioCtx.resume();
+    S.micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    const src=S.audioCtx.createMediaStreamSource(S.micStream);
+    setupRXAnalyser(src);
+  }catch(e){alert('Mic error: '+e.message)}
+}
+
+function startLoopback(){
+  try{
+    initTXAudio();
+    if(!loopbackDest){
+      loopbackDest=S.audioCtx.createMediaStreamDestination();
+      masterGain.connect(loopbackDest);
+    }
+    const src=S.audioCtx.createMediaStreamSource(loopbackDest.stream);
+    setupRXAnalyser(src);
+  }catch(e){alert('Loopback error: '+e.message)}
+}
+
+function startRXInput(){
+  if(S.rxSource==='loopback')startLoopback();
+  else if(S.rxSource==='wav')$('tape-wav-file-input').click();
+  else startMicrophone();
+}
+
+function updateRXSource(){
+  S.rxSource=$('tape-rx-source').value;
+  const ov=$('tape-rx-start-overlay');
+  if(S.rxSource==='wav'){
+    ov.classList.add('hidden');
+    $('tape-wav-status').textContent='use OPEN WAV to decode a file';
+  }else{
+    ov.classList.remove('hidden');
+    $('tape-rx-start-label').textContent = S.rxSource==='loopback' ? 'Loopback — TX of this page' : 'Microphone Required';
+  }
+  if(S.rxRunning)toggleRXRun();
+}
+
+// ======================== FM LIVE RX ========================
+// Tap the live input as raw PCM and decode FM frames as they arrive.
+let fmLiveTap=null, fmLiveZero=null, fmLiveChunks=[], fmLiveSamples=0, fmLiveTimer=null;
+function startFMLive(){
+  if(!rxSourceNode)return;
+  fmLiveChunks=[]; fmLiveSamples=0;
+  fmLiveTap=S.audioCtx.createScriptProcessor(4096,1,1);
+  fmLiveTap.onaudioprocess=e=>{
+    const ch=e.inputBuffer.getChannelData(0);
+    fmLiveChunks.push(new Float32Array(ch));
+    fmLiveSamples+=ch.length;
+  };
+  fmLiveZero=S.audioCtx.createGain(); fmLiveZero.gain.value=0;
+  rxSourceNode.connect(fmLiveTap); fmLiveTap.connect(fmLiveZero); fmLiveZero.connect(S.audioCtx.destination);
+  fmLiveTimer=setInterval(pumpFMLive,150);
+}
+function pumpFMLive(){
+  if(!S.rxRunning||S.txMode!=='fm')return;
+  const sr=getSampleRate();
+  const syncMs=parseInt($('tape-tx-syncms').value)||40;
+  const frameSec=(GAP_MS+syncMs)/1000 + S.rxCols*S.rxRows/fmPxRate();
+  const keepN=Math.ceil(frameSec*2.2*sr);
+  if(fmLiveSamples>keepN){
+    let drop=fmLiveSamples-keepN;
+    while(drop>0&&fmLiveChunks.length){
+      const c=fmLiveChunks[0];
+      if(c.length<=drop){ fmLiveChunks.shift(); fmLiveSamples-=c.length; drop-=c.length; }
+      else { fmLiveChunks[0]=c.subarray(drop); fmLiveSamples-=drop; drop=0; }
+    }
+  }
+  if(fmLiveSamples<Math.ceil(frameSec*sr))return;
+  const pcm=new Float32Array(fmLiveSamples);
+  let o=0; for(const c of fmLiveChunks){ pcm.set(c,o); o+=c.length; }
+  const params={W:S.rxCols,H:S.rxRows,pxRate:fmPxRate(),syncMs};
+  const res=fmDecodeBuffer(pcm,sr,params);
+  if(res.frames.length){
+    const f=res.frames[res.frames.length-1];
+    S.rxCols=f.W; S.rxRows=f.H; initRXImage();
+    renderGrayFrame(f.gray,f.W,f.H);
+    $('tape-status-state').textContent='FRAME_OK';
+    S.lastValidFrameTime=S.audioCtx.currentTime;
+  }
+}
+function stopFMLive(){
+  if(fmLiveTimer){ clearInterval(fmLiveTimer); fmLiveTimer=null; }
+  if(fmLiveTap){ try{ fmLiveTap.disconnect(); }catch(e){} fmLiveTap=null; }
+  if(fmLiveZero){ try{ fmLiveZero.disconnect(); }catch(e){} fmLiveZero=null; }
+  fmLiveChunks=[]; fmLiveSamples=0;
+}
+
+// ======================== FFT HISTORY (hellscreibertext5 RX) ========================
+function findSyncPulseStart(endTime,syncMs,syncTh){
+  const sr=getSampleRate();
+  const fftSize=micAnalyser.fftSize;
+  let startTime=endTime;
+  for(let i=fftHistory.length-1;i>=0;i--){
+    const entry=fftHistory[i];
+    if(entry.time>endTime)continue;
+    if(entry.time<endTime-syncMs/1000*2)break;
+    const syncBin=getBinClamped(SYNC_FREQ,sr,fftSize);
+    let syncEnergy=0;
+    const sL=Math.max(0,syncBin-3),sR=Math.min(entry.data.length-1,syncBin+3);
+    let count=0;
+    for(let b=sL;b<=sR;b++){syncEnergy+=entry.data[b];count++;}
+    syncEnergy=guardDiv(syncEnergy,count,0);
+    if(syncEnergy<syncTh*0.6){
+      startTime=entry.time;
+      break;
+    }
+  }
+  return startTime;
+}
+
+function extractFrameFromHistory(frameStart,frameEnd){
+  const W=S.rxCols;
+  const H=S.rxRows;
+  const syncMs=parseInt($('tape-tx-syncms').value)||30;
+  const lineMs=parseInt($('tape-tx-linetime').value)||15;
+  const expectedDuration=guardDiv(syncMs+H*lineMs,1000,0.9);
+  const frameDuration=frameEnd-frameStart;
+  const useDuration=(frameDuration>expectedDuration*0.7&&frameDuration<expectedDuration*1.4)
+    ?frameDuration:expectedDuration;
+
+  const syncSecs=guardDiv(syncMs,1000,0.03);
+  const linesDuration=Math.max(useDuration-syncSecs,guardDiv(H*lineMs,1000,0.9));
+  const lineDuration=guardDiv(linesDuration,H,guardDiv(lineMs,1000,0.015));
+
+  const sr=getSampleRate();
+  const fftSize=micAnalyser.fftSize;
+  const spacing=getSpacing(W);
+
+  const frameEntries=[];
+  for(const entry of fftHistory){
+    if(entry.time>=frameStart&&entry.time<=frameEnd){
+      frameEntries.push(entry);
+    }
+  }
+
+  frameAmplitudes=[];
+
+  for(let k=0;k<H;k++){
+    const lineStartT=frameStart+syncSecs+k*lineDuration;
+    const lineEndT=lineStartT+lineDuration;
+
+    const lineEntries=[];
+    for(const entry of frameEntries){
+      if(entry.time>=lineStartT&&entry.time<lineEndT){
+        lineEntries.push(entry);
+      }
+    }
+
+    if(lineEntries.length===0){
+      const lineMidT=(lineStartT+lineEndT)*0.5;
+      let nearest=null,nearestDist=Infinity;
+      for(const e of frameEntries){
+        const d=Math.abs(e.time-lineMidT);
+        if(d<nearestDist){nearestDist=d;nearest=e;}
+      }
+      if(!nearest)continue;
+      lineEntries.push(nearest);
+    }
+
+    const lineAmps=new Array(W).fill(0);
+    for(const entry of lineEntries){
+      for(let x=0;x<W;x++){
+        const freq=BASE_FREQ+x*spacing;
+        const bin=getBinClamped(freq,sr,fftSize);
+        lineAmps[x]+=interpAmp(entry.data,bin);
+      }
+    }
+    for(let x=0;x<W;x++){
+      lineAmps[x]=guardDiv(lineAmps[x],lineEntries.length,0);
+    }
+
+    frameAmplitudes[k]=lineAmps;
+  }
+
+  renderFrame(frameAmplitudes,W,H);
+  $('tape-status-state').textContent='FRAME_OK';
+  S.lastValidFrameTime=S.audioCtx?S.audioCtx.currentTime:0;
+}
+
+function renderFrame(frameAmplitudes,W,H){
+  const allAmps=[];
+  for(let k=0;k<H;k++){
+    if(!frameAmplitudes[k])continue;
+    for(let x=0;x<W;x++)allAmps.push(frameAmplitudes[k][x]);
+  }
+  if(allAmps.length===0)return;
+
+  const sorted=[...allAmps].sort((a,b)=>a-b);
+  const n=sorted.length;
+  const ampLo=sorted[Math.floor(n*0.02)]||0;
+  const ampHi=sorted[Math.floor(n*0.98)]||255;
+  const range=Math.max(4,ampHi-ampLo);
+
+  const gateRaw=(parseInt($('tape-rx-noise').value)||5)/100;
+  const gateAbs=ampLo+range*gateRaw;
+
+  const grayBuf=new Float32Array(W*H);
+
+  // Hell is 1-bit per pixel, so each line is thresholded on its OWN
+  // magnitudes (Otsu). A single global percentile cannot work: the 23 ms
+  // FFT window mixes neighbouring lines, so an "off" pixel in a bright
+  // line reads ~0.6x the tone magnitude while an "on" pixel in a dark
+  // line reads ~0.8x - both above any global gate. Otsu separates the
+  // two clusters line by line (verified 52% -> 98% on a clean WAV).
+  // A line with no contrast at all is uniform: white if its level is
+  // above the noise gate, else black.
+  for(let k=0;k<H;k++){
+    if(!frameAmplitudes[k])continue;
+    const lineAmps=frameAmplitudes[k];
+    let mn=Infinity,mx=-Infinity;
+    for(let x=0;x<W;x++){ const a=lineAmps[x]; if(a<mn)mn=a; if(a>mx)mx=a; }
+    // Uniform line (no contrast): max within 1.5x of min. The check must
+    // be RELATIVE - an absolute range fails because a normal line's
+    // magnitudes only span ~0.1 to ~2.5 (range ~2.4), so an absolute
+    // "range < 4" test wrongly calls nearly every line uniform and,
+    // since its level is above the noise gate, paints it all white.
+    if(mx<1.5*mn){
+      const v=(mn+mx)/2>gateAbs?255:0;
+      for(let x=0;x<W;x++)grayBuf[k*W+x]=v;
+      continue;
+    }
+    const thr=otsuThreshold(lineAmps);
+    for(let x=0;x<W;x++)grayBuf[k*W+x]=lineAmps[x]>thr?255:0;
+  }
+
+  // The source is already 1-bit, so no display dithering applies here
+  // (the RX dither control still applies to the FM grayscale renderer).
+  const finalBuf=new Uint8ClampedArray(W*H);
+  for(let i=0;i<W*H;i++)finalBuf[i]=Math.round(grayBuf[i]);
+
+  const SMOOTH_ALPHA = 0.5;
+  if (!smoothedFrame || smoothedFrame.length !== W*H) {
+    smoothedFrame = new Float32Array(W*H);
+    for (let i = 0; i < W*H; i++) smoothedFrame[i] = finalBuf[i];
+  } else {
+    for (let i = 0; i < W*H; i++) {
+      smoothedFrame[i] = smoothedFrame[i] * (1 - SMOOTH_ALPHA) + finalBuf[i] * SMOOTH_ALPHA;
+    }
+  }
+
+  for(let i=0;i<W*H;i++){
+    const o=i*4;
+    if(o+3<rxImageData.data.length){
+      const v = Math.round(smoothedFrame[i]);
+      rxImageData.data[o]=rxImageData.data[o+1]=rxImageData.data[o+2]=v;
+      rxImageData.data[o+3]=255;
+    }
+  }
+
+  rxSmallCtx.putImageData(rxImageData,0,0);
+  if(rxCanvas.width>0&&rxCanvas.height>0){
+    rxCtx.imageSmoothingEnabled=false;
+    rxCtx.drawImage(rxSmallCanvas,0,0,rxCanvas.width,rxCanvas.height);
+  }
+}
+
+// ======================== RX ENGINE (hellscreibertext5) ========================
+function processRX(){
+  if(!micAnalyser||!S.rxRunning)return;
+  if(S.isHidden)return;
+  try{
+    const sr=getSampleRate();
+    const fftSize=micAnalyser.fftSize;
+    const now=S.audioCtx?S.audioCtx.currentTime:0;
+    const byteData=new Uint8Array(micAnalyser.frequencyBinCount);
+    micAnalyser.getByteFrequencyData(byteData);
+
+    // The analyser's FFT window covers the fftSize samples ending at the
+    // poll instant, so the spectrum belongs at the window CENTRE - the old
+    // stamp was ~12 ms late, nearly a Hell line.
+    const specTime=now-fftSize/(2*sr);
+    if(fftHistory.length<FFT_HISTORY_MAX){
+      fftHistory.push({time:specTime,data:new Uint8Array(byteData)});
+    }else{
+      fftHistory[fftHistoryIdx]={time:specTime,data:new Uint8Array(byteData)};
+    }
+    fftHistoryIdx=(fftHistoryIdx+1)%FFT_HISTORY_MAX;
+
+    const syncMs=parseInt($('tape-tx-syncms').value)||30;
+    const lineMs=parseInt($('tape-tx-linetime').value)||15;
+    const expectedFrameMs=GAP_MS+syncMs+S.rxRows*lineMs;
+
+    const syncBin=getBinClamped(SYNC_FREQ,sr,fftSize);
+    let syncEnergy=0;
+    const sL=Math.max(0,syncBin-3),sR=Math.min(byteData.length-1,syncBin+3);
+    let count=0;
+    for(let i=sL;i<=sR;i++){syncEnergy+=byteData[i];count++;}
+    syncEnergy=guardDiv(syncEnergy,count,0);
+
+    const dataMinBin=getBinClamped(BASE_FREQ,sr,fftSize);
+    const dataMaxBin=getBinClamped(getMaxFreq(S.rxCols),sr,fftSize);
+    let dataEnergy=0,dataCnt=0;
+    for(let i=dataMinBin;i<=dataMaxBin;i++){
+      if(Math.abs(i-syncBin)>6){dataEnergy+=byteData[i];dataCnt++;}
+    }
+    const dataAvg=guardDiv(dataEnergy,Math.max(1,dataCnt),1);
+    const syncIsProminent=guardDiv(syncEnergy,Math.max(1,dataAvg),0)>2.5;
+
+    if(!Array.isArray(syncEnergyHistory))syncEnergyHistory=[];
+    syncEnergyHistory.push(syncEnergy);
+    if(syncEnergyHistory.length>120)syncEnergyHistory.shift();
+    let syncNoiseFloor=5,syncSignalCeil=80;
+    if(syncEnergyHistory.length>=20){
+      const sorted=[...syncEnergyHistory].sort((a,b)=>a-b);
+      syncNoiseFloor=Math.max(3,sorted[Math.floor(sorted.length*0.1)]||5);
+      syncSignalCeil=Math.max(20,sorted[Math.floor(sorted.length*0.9)]||80);
+    }
+    noiseFloor=syncNoiseFloor;
+    signalCeil=syncSignalCeil;
+    let syncTh=syncNoiseFloor+(syncSignalCeil-syncNoiseFloor)*0.30;
+    const sens=parseInt($('tape-rx-sens').value)||20;
+    syncTh=syncTh*(1+(20-sens)/80);
+    syncTh=Math.max(syncNoiseFloor*1.3,Math.min(syncSignalCeil*0.8,syncTh));
+
+    const timeData=new Float32Array(micAnalyser.fftSize);
+    micAnalyser.getFloatTimeDomainData(timeData);
+    let rms=0;
+    for(let i=0;i<timeData.length;i++)rms+=timeData[i]*timeData[i];
+    rms=Math.sqrt(guardDiv(rms,timeData.length,0));
+    const rmsPct=Math.min(100,Math.round(rms*1000));
+    $('tape-rx-signal-meter').style.width=rmsPct+'%';
+    $('tape-rx-signal-val').textContent=rmsPct+'%';
+
+    $('tape-dbg-sync').textContent=Math.round(syncEnergy)+(syncIsProminent?' ✓':' ✗');
+    $('tape-dbg-noise').textContent=Math.round(syncNoiseFloor)+'/'+Math.round(syncSignalCeil);
+    $('tape-dbg-thr').textContent=Math.round(syncTh);
+    $('tape-dbg-state').textContent=S.rxState;
+    $('tape-dbg-elapsed').textContent=S.frameStartTime?Math.round((now-S.frameStartTime)*1000)+'ms':'--';
+
+    const enterSyncTh=syncTh;
+    const staySyncTh=syncTh*0.55;
+
+    switch(S.rxState){
+      case'IDLE':
+        if(syncEnergy>enterSyncTh&&syncEnergy>syncNoiseFloor*2&&syncIsProminent){
+          S.syncStartTime=now;
+          S.syncEnergyCount=1;
+          S.rxState='SYNC_DETECT';
+        }
+        $('tape-status-state').textContent='IDLE';
+        break;
+
+      case'SYNC_DETECT':
+        if(syncEnergy>staySyncTh){
+          S.syncEnergyCount++;
+          const duration=(now-S.syncStartTime)*1000;
+          const minFrames=3;
+          if(S.syncEnergyCount>=minFrames&&duration>=syncMs*0.4){
+            const pulseStart=findSyncPulseStart(now,syncMs,syncTh);
+            S.frameStartTime=pulseStart;
+            syncTimes.push(pulseStart);
+            S.rxState='READING_FRAME';
+            S.rxSyncing=true;
+            frameAmplitudes=[];
+            $('tape-led-sync').classList.add('on-warn');
+            setTimeout(()=>$('tape-led-sync').classList.remove('on-warn'),100);
+            $('tape-status-state').textContent='SYNC!';
+            $('tape-status-freq').textContent=SYNC_FREQ+'';
+          }
+        }else{
+          S.rxState='IDLE';
+          S.syncEnergyCount=0;
+        }
+        break;
+
+      case'READING_FRAME':
+        const frameElapsed=(now-S.frameStartTime)*1000;
+        if(frameElapsed>expectedFrameMs+200){
+          const frameEnd=S.frameStartTime+guardDiv(expectedFrameMs,1000,0.9);
+          extractFrameFromHistory(S.frameStartTime,frameEnd);
+          S.rxState='IDLE';
+          S.rxSyncing=false;
+        }else if(syncEnergy>enterSyncTh&&syncEnergy>syncNoiseFloor*2&&syncIsProminent&&frameElapsed>expectedFrameMs*0.85){
+          const pulseStart=findSyncPulseStart(now,syncMs,syncTh);
+          extractFrameFromHistory(S.frameStartTime,pulseStart);
+          S.frameStartTime=pulseStart;
+          syncTimes.push(pulseStart);
+          frameAmplitudes=[];
+          $('tape-led-sync').classList.add('on-warn');
+          setTimeout(()=>$('tape-led-sync').classList.remove('on-warn'),100);
+          $('tape-status-state').textContent='SYNC!';
+        }
+        break;
+    }
+
+    if(S.rxState==='IDLE'&&S.lastValidFrameTime>0){
+      const sinceLastFrame=(now-S.lastValidFrameTime)*1000;
+      if(sinceLastFrame>8000){
+        autoCalibrate();
+        S.lastValidFrameTime=now;
+      }
+    }
+  }catch(e){console.error('RX process error',e);}
+}
+
+// ======================== USER ACTIONS ========================
+function forceSync(){
+  const syncMs=parseInt($('tape-tx-syncms').value)||30;
+  const lineMs=parseInt($('tape-tx-linetime').value)||15;
+  const expectedFrameMs=GAP_MS+syncMs+S.rxRows*lineMs;
+  const now=S.audioCtx?S.audioCtx.currentTime:(performance.now()/1000);
+  const frameEnd=now;
+  const frameStart=now-guardDiv(expectedFrameMs,1000,0.9);
+  extractFrameFromHistory(frameStart,frameEnd);
+  S.rxState='IDLE';
+  S.rxSyncing=false;
+  $('tape-led-sync').classList.add('on-warn');
+  setTimeout(()=>$('tape-led-sync').classList.remove('on-warn'),150);
+  $('tape-status-state').textContent='FORCE_SYNC';
+}
+
+function autoCalibrate(){
+  noiseFloorEMA=5;signalCeilEMA=80;noiseFloor=5;signalCeil=80;calibrated=false;
+  S.rxState='IDLE';S.rxSyncing=false;S.lastSyncTime=0;silenceCnt=0;
+  S.syncStartTime=null;S.syncEnergyCount=0;
+  frameAmplitudes=[];
+  let samples=0;
+  const iv=setInterval(()=>{
+    if(!S.rxRunning||S.mode!=='rx'){clearInterval(iv);return}
+    samples++;
+    if(samples>15){
+      calibrated=true;$('tape-status-state').textContent='CAL OK';clearInterval(iv);
+    }
+  },80);
+}
+
+// ======================== RX IMAGE ========================
+let rxImageData=null,rxSmallCanvas=null,rxSmallCtx=null;
+function initRXImage(){
+  if(!rxSmallCanvas){
+    rxSmallCanvas=document.createElement('canvas');
+    rxSmallCanvas.width=S.rxCols;rxSmallCanvas.height=S.rxRows;
+    rxSmallCtx=rxSmallCanvas.getContext('2d');
+  }
+  rxImageData=rxSmallCtx.createImageData(S.rxCols,S.rxRows);
+  for(let i=0;i<S.rxCols*S.rxRows*4;i+=4){
+    rxImageData.data[i]=rxImageData.data[i+1]=rxImageData.data[i+2]=0;
+    rxImageData.data[i+3]=255;
+  }
+  rxSmallCtx.putImageData(rxImageData,0,0);
+  resizeCanvasToContainer(rxCanvas,2);
+  rxCtx.fillStyle='#000';rxCtx.fillRect(0,0,rxCanvas.width,rxCanvas.height);
+  $('tape-rx-res-display').textContent=`${S.rxCols}x${S.rxRows}`;
+}
+
+function clearReceived(){
+  initRXImage();S.rxX=0;S.rxY=0;S.rxSyncing=false;S.lastSyncTime=0;
+  S.rxState='IDLE';S.rxStateTimer=0;
+  noiseFloorEMA=5;signalCeilEMA=80;noiseFloor=5;signalCeil=80;calibrated=false;
+  silenceCnt=0;prevFFTChecksum=0;
+  S.syncStartTime=null;S.syncEnergyCount=0;
+  S.frameStartTime=null;
+  syncEnergyHistory=[];
+  frameAmplitudes=[];
+  smoothedFrame = null;
+  fftHistory=[];fftHistoryIdx=0;syncTimes=[];
+}
+
+function toggleRXRun(){
+  initAudio();
+  const btn=$('tape-btn-rx-run');
+  if(!S.rxRunning){
+    if(S.rxSource==='wav'){ alert('Use OPEN WAV to decode a file.'); return; }
+    if(!micAnalyser){ alert('Start the input first!'); return; }
+    S.rxRunning=true;btn.textContent='STOP RX';btn.classList.add('active-state');$('tape-led-rx').classList.add('on-rx');
+    if(!rxSmallCanvas)initRXImage();
+    noiseFloorEMA=5;signalCeilEMA=80;noiseFloor=5;signalCeil=80;calibrated=false;
+    S.rxState='IDLE';S.rxSyncing=false;S.lastSyncTime=0;
+    silenceCnt=0;prevFFTChecksum=0;
+    S.syncStartTime=null;S.syncEnergyCount=0;
+    S.frameStartTime=null;
+    syncEnergyHistory=[];
+    fftHistory=[];fftHistoryIdx=0;syncTimes=[];
+    smoothedFrame = null;
+    autoCalibrate();
+    if(S.txMode==='fm'){
+      startFMLive();
+    }else{
+      if(rxPollInterval)clearInterval(rxPollInterval);
+      rxPollInterval=setInterval(processRX,4);
+    }
+  }else{
+    S.rxRunning=false;btn.textContent='START RX';btn.classList.remove('active-state');$('tape-led-rx').classList.remove('on-rx');$('tape-led-sync').classList.remove('on-warn');
+    if(rxPollInterval){clearInterval(rxPollInterval);rxPollInterval=null}
+    stopFMLive();
+    S.rxState='IDLE';
+    $('tape-status-state').textContent='IDLE';
+  }
+}
+
+// ======================== SPECTRUM + WATERFALL ========================
+function drawSpectrum(ctx,dataArray,width,height,sampleRate,highlightFreqs){
+  if(!width||!height||width<20||height<20)return;
+  const labelH=18,pb=2,plotH=height-labelH-pb;
+  if(plotH<20)return;
+  ctx.fillStyle='#1A1A1A';ctx.fillRect(0,0,width,height);
+  ctx.strokeStyle='rgba(255,255,255,0.06)';ctx.lineWidth=1;
+  for(let x=0;x<width;x+=width/10){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,plotH);ctx.stroke()}
+  for(let y=0;y<plotH;y+=plotH/4){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(width,y);ctx.stroke()}
+  ctx.strokeStyle='#33FF33';ctx.lineWidth=1.5;
+  ctx.beginPath();
+  const bars=Math.min(256,dataArray.length),barW=width/bars,step=Math.max(1,Math.floor(dataArray.length/bars));
+  for(let i=0;i<bars;i++){const v=dataArray[i*step]/255;const bh=v*plotH*0.95;const x=i*barW,y=plotH-bh;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}
+  ctx.stroke();
+  if(highlightFreqs&&sampleRate>0){
+    const nyq=sampleRate/2;
+    for(const hf of highlightFreqs){const xp=(hf/nyq)*width;if(xp<0||xp>width)continue;ctx.strokeStyle=hf>3000?'rgba(204,51,51,0.5)':'rgba(51,255,51,0.35)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(xp,0);ctx.lineTo(xp,plotH);ctx.stroke()}
+  }
+  ctx.fillStyle='rgba(26,26,26,0.9)';ctx.fillRect(0,plotH,width,labelH);
+  ctx.fillStyle='rgba(255,255,255,0.5)';ctx.font='10px ui-monospace,Menlo,Consolas,monospace';ctx.textAlign='center';ctx.textBaseline='top';
+  const nyq=sampleRate?sampleRate/2:5000;
+  const ls=[0,500,1000,1500,2000,2500,3000,3500,4000,4500,5000];
+  ctx.strokeStyle='rgba(255,255,255,0.25)';ctx.lineWidth=1;
+  for(const lf of ls){if(lf>nyq)continue;const xp=(lf/nyq)*width;if(xp<0||xp>width)continue;ctx.fillText(lf>=1000?(lf/1000)+'k':lf+'',xp,plotH+pb+1);ctx.beginPath();ctx.moveTo(xp,plotH);ctx.lineTo(xp,plotH+4);ctx.stroke()}
+}
+
+const txWaterfallData=[],rxWaterfallData=[];const WF_ROWS=60;
+function drawWaterfall(ctx,dataArray,width,height,store){
+  if(!width||!height||width<20||height<20)return;
+  const bars=Math.min(dataArray.length,256);
+  const row=new Uint8Array(bars);for(let i=0;i<bars;i++)row[i]=dataArray[i];
+  store.push(row);if(store.length>WF_ROWS)store.shift();
+  ctx.fillStyle='#1A1A1A';ctx.fillRect(0,0,width,height);
+  const rowH=height/WF_ROWS,colW=width/bars;
+  for(let r=0;r<store.length;r++){const y=height-(r+1)*rowH;for(let c=0;c<bars;c++){const v=store[store.length-1-r][c];if(v<8)continue;ctx.fillStyle=`rgb(${v},${v},${v})`;ctx.fillRect(c*colW,y,colW+0.5,rowH+0.5)}}
+}
+
+// ======================== ANIMATION LOOPS ========================
+function tapePaneActive(){var h=document.getElementById('vp-hell');var w=document.getElementById('tape-hell-wrap');return !!(h&&h.classList.contains('active')&&w&&!w.classList.contains('hidden'));}
+function txAnimLoop(){
+  if(!tapePaneActive()){requestAnimationFrame(txAnimLoop);return;}
+  if(S.mode==='tx'){
+    const w=txSpec.width,h=txSpec.height;
+    const maxF=S.txMode==='fm'?fmWhite(getSampleRate()):getMaxFreq(S.W);
+    let txData=new Uint8Array(256);
+    if(txAnalyser&&S.txRunning){
+      const td=new Uint8Array(txAnalyser.frequencyBinCount);
+      txAnalyser.getByteFrequencyData(td);txData=td;
+    }else{for(let i=0;i<256;i++)txData[i]=Math.random()*6}
+    drawSpectrum(txSpecCtx,txData,w,h,getSampleRate(),S.txMode==='fm'?[fmBlack(getSampleRate()),maxF,FM_SYNC_FREQ]:[BASE_FREQ,maxF,SYNC_FREQ]);
+    if(S.txRunning&&txAnalyser){
+      const row=new Uint8Array(txData.length);for(let i=0;i<txData.length;i++)row[i]=txData[i];
+      txWaterfallData.push(row);if(txWaterfallData.length>WF_ROWS)txWaterfallData.shift();
+    }
+    const wh=txWater.height,ww=txWater.width;
+    txWaterCtx.fillStyle='#1A1A1A';txWaterCtx.fillRect(0,0,ww,wh);
+    const rowH=wh/WF_ROWS,colW=ww/(txWaterfallData[0]?txWaterfallData[0].length:256);
+    for(let r=0;r<txWaterfallData.length;r++){const y=wh-(r+1)*rowH;for(let c=0;c<(txWaterfallData[0]?txWaterfallData[0].length:0);c++){const v=txWaterfallData[txWaterfallData.length-1-r][c];if(v<8)continue;txWaterCtx.fillStyle=`rgb(${v},${v},${v})`;txWaterCtx.fillRect(c*colW,y,colW+0.5,rowH+0.5)}}
+  }
+  requestAnimationFrame(txAnimLoop);
+}
+
+function rxAnimLoop(){
+  if(!tapePaneActive()){requestAnimationFrame(rxAnimLoop);return;}
+  if(S.mode==='rx'&&micAnalyser){
+    const data=new Uint8Array(micAnalyser.frequencyBinCount);
+    micAnalyser.getByteFrequencyData(data);
+    const sr=getSampleRate();
+    const maxF=S.txMode==='fm'?fmWhite(sr):getMaxFreq(S.rxCols);
+    drawSpectrum(rxSpecCtx,data,rxSpec.width,rxSpec.height,sr,S.txMode==='fm'?[fmBlack(sr),maxF,FM_SYNC_FREQ]:[BASE_FREQ,maxF,SYNC_FREQ]);
+    drawWaterfall(rxWaterCtx,data,rxWater.width,rxWater.height,rxWaterfallData);
+    $('tape-rx-freq-display').textContent='MULTI';
+  }
+  requestAnimationFrame(rxAnimLoop);
+}
+
+// ======================== AUDIO CONTEXT STATE RECOVERY ========================
+function setupAudioStateRecovery(){
+  if(!S.audioCtx)return;
+  S.audioCtx.onstatechange=function(){
+    if(!S.audioCtx)return;
+    if(S.audioCtx.state==='suspended'||S.audioCtx.state==='interrupted'){
+      S.audioCtx.resume().then(()=>{
+        S.audioCtxResumeAttempts=0;
+      }).catch(err=>{
+        S.audioCtxResumeAttempts++;
+        console.warn('AudioContext resume failed',err);
+        if(S.audioCtxResumeAttempts>=3){
+          console.error('AudioContext unrecoverable after 3 attempts');
+        }
+      });
+    }
+  };
+}
+
+// ======================== VISIBILITY & CLEANUP ========================
+document.addEventListener('visibilitychange',()=>{
+  S.isHidden=document.hidden;
+  if(!S.isHidden){
+    if(S.audioCtx&&S.audioCtx.state==='suspended'){
+      S.audioCtx.resume().catch(()=>{});
+    }
+  }
+});
+
+function cleanupAudio(){
+  stopFMLive();
+  destroySubcarriers();
+  if(masterGain){try{masterGain.disconnect();}catch(e){}masterGain=null;}
+  if(txAnalyser){try{txAnalyser.disconnect();}catch(e){}txAnalyser=null;}
+  if(S.audioCtx){try{S.audioCtx.close();}catch(e){}S.audioCtx=null;}
+  if(S.micStream){S.micStream.getTracks().forEach(t=>t.stop());S.micStream=null;}
+  if(S.stream){S.stream.getTracks().forEach(t=>t.stop());S.stream=null;}
+}
+
+window.addEventListener('pagehide',cleanupAudio);
+window.addEventListener('beforeunload',cleanupAudio);
+
+// ======================== INIT ========================
+window.addEventListener('load',()=>{
+  initOffscreen();resizeAll();
+  window.addEventListener('resize',resizeAll);
+  txAnimLoop();rxAnimLoop();
+  var _hellTab=document.getElementById('vpHellTab');
+  if(_hellTab)_hellTab.addEventListener('click',function(){setTimeout(resizeAll,60);});
+  var _tapeModeBtn=document.getElementById('hell-mode-tape');
+  if(_tapeModeBtn)_tapeModeBtn.addEventListener('click',function(){setTimeout(resizeAll,60);});
+  updateTXMode();
+  setupAudioStateRecovery();
+});
+window.addEventListener('click',()=>{
+  if(S.audioCtx&&S.audioCtx.state==='suspended')S.audioCtx.resume().catch(()=>{});
+},{once:false});
+
+$('tape-tx-linetime').value=15;$('tape-tx-linetime-val').textContent='15ms';
+$('tape-tx-syncms').value=40;$('tape-tx-syncms-val').textContent='40ms';
+$('tape-tx-pxrate').value=22000;$('tape-tx-pxrate-val').textContent='22000';
+$('tape-rx-sens').value=20;$('tape-rx-sens-val').textContent='20%';
+$('tape-rx-noise').value=5;$('tape-rx-noise-val').textContent='5%';
+updateEstFPS();
+// ======================== TEST SEAM (harness use only) ========================
+window.__helltape={
+  S, getBandTop, fmBlack, fmWhite, getSpacing, getMaxFreq, hellSpacing, buildFMFramePCM, buildHellFramePCM, resetTXPhase,
+  applyDither, encodeWav, decodeWavFile, readHellChunk, initAudio,
+  lastTxFrame:null, lastWavBlob:null, lastWavDecode:null,
+  txFrameCount:()=>txFrameCount,
+  lastRxFrame(){
+    if(!rxImageData)return null;
+    const g=new Uint8Array(S.rxCols*S.rxRows);
+    for(let i=0;i<g.length;i++)g[i]=rxImageData.data[i*4];
+    return {W:S.rxCols,H:S.rxRows,gray:g};
+  },
+  wavArrayBuffer:async()=>{ const b=window.__helltape.lastWavBlob; if(!b)return null;
+    const ab=await b.arrayBuffer(); const u8=new Uint8Array(ab); let s='';
+    for(let i=0;i<u8.length;i+=8192){ s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192)); }
+    return btoa(s); },
+  setMode(mode){ $('tape-tx-mode').value=mode; updateTXMode(); },
+  setRes(w,h){
+    const k=w+','+h;
+    if([...$('tape-tx-res').options].some(o=>o.value===k)){ $('tape-tx-res').value=k; updateTXRes(); }
+    else { S.W=w; S.H=h; S.rxCols=w; S.rxRows=h; $('tape-tx-res-display').textContent=k; initOffscreen(); initRXImage(); }
+    updateEstFPS();
+  },
+  setPxRate(r){ $('tape-tx-pxrate').value=r; $('tape-tx-pxrate-val').textContent=r; updateEstFPS(); },
+  setLineMs(ms){ $('tape-tx-linetime').value=ms; $('tape-tx-linetime-val').textContent=ms+'ms'; updateEstFPS(); },
+  setSyncMs(ms){ $('tape-tx-syncms').value=ms; $('tape-tx-syncms-val').textContent=ms+'ms'; updateEstFPS(); },
+  setRxSource(src){ $('tape-rx-source').value=src; updateRXSource(); },
+};
+
+window.tapeSetMode=setMode;
+window.tapeStartCamera=startCamera;
+window.tapeToggleTX=toggleTXRun;
+window.tapeToggleWavRecord=toggleWavRecord;
+window.tapeStartRXInput=startRXInput;
+window.tapeClearReceived=clearReceived;
+window.tapeForceSync=forceSync;
+window.tapeAutoCalibrate=autoCalibrate;
+window.tapeToggleRX=toggleRXRun;
+window.tapeUpdateTXMode=updateTXMode;
+window.tapeUpdateTXRes=updateTXRes;
+window.tapeUpdateEstFPS=updateEstFPS;
+window.tapeUpdateLabel=updateLabel;
+window.tapeToggleTXAudio=toggleTXAudio;
+window.tapeSetTurbo=setTurbo;
+window.tapeUpdateRXSource=updateRXSource;
+window.tapeToggleRXAutoSync=toggleRXAutoSync;
+window.tapeToggleRXScanlines=toggleRXScanlines;
+window.tapeToggleRXGrid=toggleRXGrid;
+window.tapeToggleRXVignette=toggleRXVignette;
+window.tapeOnVideoFileSelected=onVideoFileSelected;
+window.tapeOnWavFileSelected=onWavFileSelected;
+window.tapeResizeAll=resizeAll;
+window.tapeClickVideoFile=function(){var el=document.getElementById('tape-video-file-input');if(el)el.click();};
+window.tapeClickWavFile=function(){var el=document.getElementById('tape-wav-file-input');if(el)el.click();};
+window.hellVideoMode=function(m){
+  var orig=document.getElementById('hell-orig-wrap');
+  var tape=document.getElementById('tape-hell-wrap');
+  var bH=document.getElementById('hell-mode-hell');
+  var bT=document.getElementById('hell-mode-tape');
+  if(!orig||!tape)return;
+  var isTape=(m==='tape');
+  orig.classList.toggle('hidden',isTape);
+  tape.classList.toggle('hidden',!isTape);
+  if(bH)bH.classList.toggle('active',!isTape);
+  if(bT)bT.classList.toggle('active',isTape);
+  if(isTape)setTimeout(resizeAll,60);
+};
+})();
+
 </script>
 </body>
 </html>
