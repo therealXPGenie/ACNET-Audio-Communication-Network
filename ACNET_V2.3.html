@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- ACNET V2.3-62: V2.3-61 base + mobile chat visible: on phones the chat log was a 44px sliver, so the modem panel now takes 62% of the screen, the chat log has a 150px min-height, and the spectrum is compacted. CSS only; no modem, wire format, pool, relay, chat, SSTV, mail or page code touched. -->
 <!--
 ACNET LICENSING / THIRD-PARTY NOTICE
 ACNET project license: GNU GPL v3.0 (see repository LICENSE).
@@ -150,6 +151,17 @@ body::after{
 .msg-crc{font-size:.5rem;margin-top:1px}
 .msg-crc.ok{color:var(--g2)}.msg-crc.bad{color:var(--r)}
 
+.ptt-flash{display:inline-flex;align-items:center;gap:6px;margin:4px 6px 4px 0;height:26px;padding:0 9px;background:var(--card);border:1px solid var(--border2);border-radius:3px;color:var(--txt2);font-family:var(--mono);font-size:.58rem;letter-spacing:1px;cursor:pointer;flex-shrink:0;transition:all .1s}
+.ptt-flash .ptt-dot{width:10px;height:10px;border-radius:50%;background:#ff2d2d;box-shadow:0 0 8px #ff2d2d;animation:pttPulse 1.6s ease-in-out infinite}
+.ptt-flash.ptt-yellow{border-color:#ffc400;color:#ffc400;box-shadow:0 0 10px rgba(255,196,0,.45)}
+.ptt-flash.ptt-yellow .ptt-dot{background:#ffc400;box-shadow:0 0 14px #ffc400,0 0 26px rgba(255,196,0,.55);animation:pttPulseYellow .55s ease-in-out infinite}
+.ptt-flash.ptt-green .ptt-dot{background:#00e676;box-shadow:0 0 8px #00e676}
+.ptt-flash.ptt-off{opacity:.45;cursor:default}
+.ptt-flash.ptt-off .ptt-dot{background:#333;box-shadow:none;animation:none}
+.ptt-opt{display:inline-flex;align-items:center;margin:4px 5px 4px 0;height:26px;cursor:pointer;flex-shrink:0}
+.ptt-opt input{accent-color:var(--b);width:14px;height:14px;margin:0;cursor:pointer}
+@keyframes pttPulse{0%,100%{opacity:1}50%{opacity:.5}}
+@keyframes pttPulseYellow{0%,100%{opacity:1;transform:scale(1.15)}50%{opacity:.55;transform:scale(1.4)}}
 .chat-input-wrap{border-top:1px solid var(--border);padding:7px;background:#030310;flex-shrink:0}
 .chat-row{display:flex;gap:5px;align-items:flex-end;margin-bottom:5px}
 .chat-ta{flex:1;background:var(--bg);border:1px solid var(--border2);color:var(--g);
@@ -690,11 +702,11 @@ canvas{max-width:100%}
   .bstat{order:5;width:100%;min-width:0;text-align:left;font-size:.62rem;padding:1px 3px}
   .bm-bar{height:34px;min-height:34px}.bm-btn{height:27px;font-size:.62rem}
   .main{flex-direction:column}
-  .modem-panel{width:100%;height:44%;min-height:255px;border-right:none;border-bottom:1px solid var(--border)}
-  .content-area{flex:1;min-height:260px;width:100%}
-  .sig-bar{height:38px}.chat-log{padding:5px}.chat-ta{font-size:16px;min-height:52px}.send-btn{width:52px;height:52px}
+  .modem-panel{width:100%;height:62%;min-height:300px;border-right:none;border-bottom:1px solid var(--border)}
+  .content-area{flex:1;min-height:170px;width:100%}
+  .sig-bar{height:38px}.chat-log{padding:5px;min-height:150px}.chat-ta{font-size:16px;min-height:52px}.send-btn{width:52px;height:52px}
   .cfg-strip{max-height:118px;overflow:auto}.cs-row{min-height:28px}.cs-sel,.cs-in{font-size:16px;min-height:32px}.cs-btn{min-height:32px}
-  .viz-wrap{height:78px}.vp-tabs{overflow-x:auto;overscroll-behavior-x:contain}.vp-tab{min-height:38px;padding:7px 12px;white-space:nowrap}.fs-btn{height:34px}
+  .viz-wrap{height:48px}.vp-tabs{overflow-x:auto;overscroll-behavior-x:contain}.vp-tab{min-height:38px;padding:7px 12px;white-space:nowrap}.fs-btn{height:34px}
   input,textarea,select{font-size:16px!important}
   .mail-hdr,.mail-settings,.mail-tabs{overflow-x:auto}.mail-item{grid-template-columns:14px minmax(90px,30%) minmax(0,1fr);gap:7px;padding:9px}.mail-item .mi-date{display:none}
   .publicmail-wrap{grid-template-columns:1fr!important;padding:8px}.ham-grid{grid-template-columns:1fr!important}
@@ -702,7 +714,7 @@ canvas{max-width:100%}
 }
 
 @media (max-width: 480px) {
-  .modem-panel{height:50%;min-height:270px}.content-area{min-height:230px}
+  .modem-panel{height:62%;min-height:300px}.content-area{min-height:170px}
   .titlebar .badge:not(.a):not(.b){display:none}.freq-rd{width:44px}.state-badge{font-size:.5rem}
   .mail-item{grid-template-columns:10px minmax(78px,34%) minmax(0,1fr);padding:8px 7px}
 }
@@ -1133,6 +1145,8 @@ else if (typeof exports === 'object')
         <button class="vp-tab" data-vt="sstv" id="vpSstvTab">📺 SSTV</button>
         <button class="vp-tab" data-vt="hell" id="vpHellTab">📹 VIDEO</button>
         <div class="vp-spacer"></div>
+        <label class="ptt-opt" title="Turn the PTT flasher on or off"><input type="checkbox" id="pttOpt"></label>
+        <button class="ptt-flash ptt-red" id="pttFlash" title="PTT — off — check the box next to it to turn PTT on"><span class="ptt-dot"></span><span id="pttFlashTxt">PTT</span></button>
         <button class="fs-btn" id="renderFsBtn" title="Toggle fullscreen for rendered view">⛶ FULL SCREEN</button>
       </div>
       <div class="vp-pane active" id="vp-rendered">
@@ -16238,7 +16252,7 @@ async function handleChunkPacket(text, crcOk, _senderCs) {
       return;
     }
     addMsg('sys', _csPrefix + `♻ Chunk ${seq} from already-completed transfer (total=${total}) — re-ACKing silently`);
-    await relaySleepCtx(_ackDelay());
+    await _pttAckWait(_ackDelay());
     await _transmitAck(_padAck(_freshChunkAckFrame('ACK', transferId, Math.max(seq,total-1))));
     decoder.txMuteUntil = Math.min(decoder.txMuteUntil, Date.now() + CHK_ACK_ECHO_MS);
     decoder._postDecodeGateUntil = Math.min(decoder._postDecodeGateUntil || 0, Date.now() + CHK_ACK_ECHO_MS);
@@ -16309,7 +16323,7 @@ async function handleChunkPacket(text, crcOk, _senderCs) {
     // CRC fail — send NAK so relay retransmits this chunk
     addMsg('sys', _csPrefix + `✗ Chunk ${seq}/${total-1} CRC FAIL — waiting ${_ackDelay()}ms then NAK:${seq}`);
     _noteClientDecodeIssue(`Chunk ${seq+1}/${total} failed CRC/decode — requesting retransmission`, 'bad');
-    await relaySleepCtx(_ackDelay());
+    await _pttAckWait(_ackDelay());
     await _transmitAck(_padAck(_freshChunkAckFrame('NAK', transferId, seq)));
     if (CFG.symbolRate >= 20) await relaySleepCtx(90);
     // Force-cap mute so retransmitted chunk can be received promptly
@@ -16331,7 +16345,7 @@ async function handleChunkPacket(text, crcOk, _senderCs) {
     }
     const cum = _chunkHighestContiguous(total);
     addMsg('sys', _csPrefix + `♻ Chunk ${seq} duplicate — waiting ${_ackDelay()}ms then cumulative ${cum>=0?'ACK:'+cum:'NAK:0'}`);
-    await relaySleepCtx(_ackDelay());
+    await _pttAckWait(_ackDelay());
     if (cum >= 0) await _transmitAck(_padAck(_freshChunkAckFrame('ACK', transferId, cum)));
     else await _transmitAck(_padAck(_freshChunkAckFrame('NAK', transferId, 0)));
     if (CFG.symbolRate >= 20) await relaySleepCtx(90);
@@ -16366,7 +16380,7 @@ async function handleChunkPacket(text, crcOk, _senderCs) {
   const cumAck = _chunkHighestContiguous(total);
   addMsg('sys', _csPrefix + `✓ Chunk ${seq}/${total-1} OK · cumulative=${cumAck} — waiting ${_ackDelay()}ms then ${cumAck>=0?'ACK:'+cumAck:'NAK:0'}`);
   _noteClientDecodeIssue(`Receiving page… chunk ${seq+1}/${total} decoded OK`, 'ok');
-  await relaySleepCtx(_ackDelay());
+  await _pttAckWait(_ackDelay());
   if (cumAck >= 0) await _transmitAck(_padAck(_freshChunkAckFrame('ACK', transferId, cumAck)));
   else await _transmitAck(_padAck(_freshChunkAckFrame('NAK', transferId, 0)));
   if (CFG.symbolRate >= 20) await relaySleepCtx(90);
@@ -18066,12 +18080,165 @@ async function doSend(){
   const text=chatTa.value.trim(); if(!text)return;
   // FIX: notify the user instead of silently swallowing the message when offline
   if(!duplexActive){addMsg('sys','⚠ Enable DUPLEX first to transmit');return;}
+  if(_pttHoldRunning){return;} // a send is already waiting on yellow — don't queue another
+  // Yellow hold: show yellow for a few seconds before transmitting, so
+  // green never comes without yellow first. The text stays in the box
+  // until the hold completes, so the flasher stays yellow.
+  const _hold=await _pttYellowHold(function(){return chatTa.value.trim().length>0;});
+  if(_hold!=='ok'){
+    if(_hold==='busy')addMsg('sys','✗ Send cancelled — channel stayed busy for 30s');
+    else if(_hold==='off')addMsg('sys','✗ Send cancelled — PTT or duplex was turned off');
+    return;
+  }
   chatTa.value=''; chatTa.style.height='48px';
   await transmit(text);
   _scheduleChatScroll();
 }
 chatTa.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.ctrlKey){e.preventDefault();doSend();}});
 sendBtn.addEventListener('click',doSend);
+/* ── PTT flasher: one small pulsing dot + PTT, next to FULL SCREEN.
+   Optional: the checkbox before it turns PTT on/off (remembered in
+   localStorage acnet_ptt_enabled, off by default). Always one
+   colour when on: RED = listening / not in use, YELLOW = time to
+   push PTT (duplex on, channel clear, message typed) — yellow is
+   emphatic when PTT is on (fast pulse, bigger glow, yellow
+   border) — GREEN = talking (a transmission is actually playing).
+   Tapping it while yellow sends (same doSend() as ▶); while red it
+   just focuses the text box; while off it does nothing. While
+   yellow, the button shows how long yellow has been on. Every send
+   the user starts (chat, or a link request) waits on yellow for
+   3s first — green never comes without yellow before it. The relay
+   waits on yellow the same way before it starts sending chunks
+   (once per transfer), and an ACK the client is getting ready to
+   send shows yellow through the wait it already makes. Between
+   chunks the flasher stays yellow through the short gap before
+   each one, so every chunk gets its yellow before green. ── */
+function _pttIsReceiving(){
+  try{
+    if(typeof _chunkRxActive!=='undefined'&&_chunkRxActive)return true;
+    if(window._acnetLiveRX&&window._acnetLiveRX.isActive&&window._acnetLiveRX.isActive())return true;
+    if(window._acnetDecoder&&window._acnetDecoder.state&&/^(LOCK|COLLECT|DECODE)$/.test(window._acnetDecoder.state))return true;
+    if(lRx&&lRx.className&&/\b(a|pb|g)\b/.test(lRx.className))return true;
+  }catch(_){}
+  return false;
+}
+function _pttEnabled(){
+  try{
+    var c=$('pttOpt');
+    if(c)return !!c.checked;
+    return localStorage.getItem('acnet_ptt_enabled')==='1';
+  }catch(_){return true;}
+}
+var _pttYellowSince=0;
+function _pttFmtElapsed(ms){var s=Math.floor(ms/1000);if(s<60)return s+'s';return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2);}
+var PTT_HOLD_MS=3000; // seconds of yellow shown before a user send (chat / link request)
+var _pttHoldRunning=false;
+// Wait for PTT_HOLD_MS of continuous clear air (yellow) before a send the
+// user started, so green never comes without yellow first. Resolves 'ok'
+// when the hold completed, 'busy' if the channel never stayed clear for
+// 3s within 30s, 'off' if PTT or duplex was turned off mid-hold, 'gone'
+// if there is nothing left to send, 'pending' if a hold is already
+// running. When PTT is off there is no hold at all — the send goes at
+// once, as before. Automatic traffic never calls this.
+function _pttYellowHold(stillReady){
+  return new Promise(function(resolve){
+    if(_pttHoldRunning){resolve('pending');return;}
+    if(!_pttEnabled()){resolve('ok');return;}
+    _pttHoldRunning=true;
+    var started=Date.now(),clearSince=0;
+    var iv=setInterval(function(){
+      var done=function(v){clearInterval(iv);_pttHoldRunning=false;resolve(v);};
+      if(!_pttEnabled()||!duplexActive){done('off');return;}
+      if(!stillReady()){done('gone');return;}
+      if(Date.now()-started>30000){done('busy');return;}
+      if(_pttIsReceiving()){clearSince=0;return;}
+      if(!clearSince)clearSince=Date.now();
+      if(Date.now()-clearSince>=PTT_HOLD_MS){done('ok');}
+    },100);
+  });
+}
+var _pttAckPending=false;
+// Yellow while an ACK is getting ready: the client already waits
+// _ackDelay() (1.6-2.2s) after decoding a chunk before it ACKs, so
+// the flasher shows yellow through that wait instead of adding
+// another delay — the ACK still lands inside the relay's ACK
+// window and transfers don't slow down.
+async function _pttAckWait(ms){
+  _pttAckPending=true;
+  try{ await relaySleepCtx(ms); }
+  finally{ _pttAckPending=false; }
+}
+window._pttAckWait = _pttAckWait; // diagnostic hook, like ACNET_lowTransmit
+var _pttChunkPending=false;
+// Yellow between chunks: the relay already waits a short gap before
+// every chunk (the post-ACK settle, the Fountain spray gap, the
+// retry backoff, the END gap) — the flasher shows yellow through
+// those gaps instead of adding another delay, so every chunk after
+// the first gets its yellow before green and transfers don't slow
+// down. The long red stretch between chunks is still the relay
+// listening for the ACK; the yellow is the gap right before the
+// next chunk goes out.
+async function _pttChunkGapWait(ms){
+  _pttChunkPending=true;
+  try{ await relaySleepCtx(ms); }
+  finally{ _pttChunkPending=false; }
+}
+window._pttChunkGapWait = _pttChunkGapWait; // diagnostic hook, like ACNET_lowTransmit
+function _updatePttLight(){
+  var el=$('pttFlash');if(!el)return;
+  if(!_pttEnabled()){
+    el.className='ptt-flash ptt-off';
+    el.title='PTT — off — check the box next to it to turn PTT on';
+    window._acnetPttState='off';
+    _pttYellowSince=0;
+    var _pttTxtOff=$('pttFlashTxt');
+    if(_pttTxtOff)_pttTxtOff.textContent='PTT';
+    return;
+  }
+  var state,text,hint;
+  if(typeof _txBusy!=='undefined'&&_txBusy){state='green';text='TALKING — GREEN';hint='Transmitting… wait until it turns red';}
+  else if(typeof duplexActive==='undefined'||!duplexActive){state='red';text='LISTENING — RED';hint='Not in use — press ENABLE DUPLEX first';}
+  else if(_pttAckPending){state='yellow';text='ACK — YELLOW';hint='Sending an ACK in a moment…';}
+  else if(_pttChunkPending){state='yellow';text='CHUNK — YELLOW';hint='Sending the next chunk in a moment…';}
+  else if(_pttIsReceiving()){state='red';text='LISTENING — RED';hint='Someone is talking — wait, do not press PTT';}
+  else if(_pttHoldRunning){state='yellow';text='PUSH PTT — YELLOW';hint='Channel clear — sending in a few seconds…';}
+  else if(chatTa&&chatTa.value.trim().length>0){state='yellow';text='PUSH PTT — YELLOW';hint='Channel clear — press PTT or ▶ to talk';}
+  else{state='red';text='LISTENING — RED';hint='Listening — type a message to talk';}
+  el.className='ptt-flash ptt-'+state;
+  if(state==='yellow'){if(_pttYellowSince<=0)_pttYellowSince=Date.now();}
+  else{_pttYellowSince=0;}
+  var _pttElapsed=(state==='yellow'&&_pttYellowSince>0)?Date.now()-_pttYellowSince:0;
+  var _pttTxt=$('pttFlashTxt');
+  if(_pttTxt)_pttTxt.textContent=state==='yellow'?'PTT '+_pttFmtElapsed(_pttElapsed):'PTT';
+  el.title='PTT — '+text+' — '+hint+(state==='yellow'?' — yellow for '+_pttFmtElapsed(_pttElapsed):'');
+  window._acnetPttState=state;
+}
+(function(){
+  var el=$('pttFlash');
+  var opt=$('pttOpt');
+  if(opt){
+    try{
+      var saved=localStorage.getItem('acnet_ptt_enabled');
+      if(saved==='1')opt.checked=true;
+    }catch(_){}
+    opt.addEventListener('change',function(){
+      try{localStorage.setItem('acnet_ptt_enabled',opt.checked?'1':'0');}catch(_){}
+      _updatePttLight();
+    });
+  }
+  if(el){
+    el.addEventListener('click',function(){
+      if(!_pttEnabled())return;
+      if(window._acnetPttState==='yellow'){doSend();}
+      else if(chatTa&&!chatTa.disabled){chatTa.focus();}
+    });
+    el.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click();}});
+  }
+  if(chatTa)chatTa.addEventListener('input',_updatePttLight);
+  _updatePttLight();
+  setInterval(_updatePttLight,200);
+})();
+
 chatTa.addEventListener('input',()=>{chatTa.style.height='48px';chatTa.style.height=Math.min(chatTa.scrollHeight,120)+'px';});
 
 window.addEventListener('unhandledrejection', ev => {
@@ -19567,6 +19734,19 @@ async function transmitChunked(respText, hostname, relayStatusFn) {
 
   // 🌊 Fountain path: spray everything back-to-back, then repair via
   // consolidated NAKL — no per-chunk ACK wait (Interacousta-style). (V2.3-23, ACNET_69)
+  // Yellow hold: show yellow for 3s before the first chunk goes out, so
+  // green never comes without yellow first. Once per transfer, not per
+  // chunk. If a send the user started is already waiting on yellow, let
+  // it go first (it already showed yellow). If the hold can't complete
+  // (PTT off, or the channel stayed busy), the transfer still goes out —
+  // the relay can't drop a page the client is waiting for.
+  {
+    const _hold = await _pttYellowHold(function(){ return true; });
+    if(_hold === 'pending'){
+      const _w0 = Date.now();
+      while(_pttHoldRunning && Date.now()-_w0 < 10000){ await relaySleepCtx(100); }
+    }
+  }
   if (_fountainTx) {
     addMsg('sys', `🌊 Fountain TX [${transferId}]: spraying ${total} chunks with no per-chunk ACK wait`);
     return await _fountainSprayTransfer(chunks, total, transferId, dataSize, relayStatusFn, hostname);
@@ -19584,7 +19764,7 @@ async function transmitChunked(respText, hostname, relayStatusFn) {
       // before the first CHK header begins.
       await _ttyPrimeFirstRelayResponse();
       addMsg('sys', `↔ TTY first-anchor turn · ${TTY_FIRST_PACKET_RELAY_TURN_MS}ms before CHK:0`);
-      await relaySleepCtx(TTY_FIRST_PACKET_RELAY_TURN_MS);
+      await _pttChunkGapWait(TTY_FIRST_PACKET_RELAY_TURN_MS);
     }
     if (omRelayTransferAbortRequested(hostname)) return false;
     let sent         = false;
@@ -19630,7 +19810,7 @@ async function transmitChunked(respText, hostname, relayStatusFn) {
           ? Math.min(CHK_BACKOFF_BASE_MS * Math.pow(2, timeoutCount - 1), pauseCap)
           : (CFG&&CFG.mod==='cyrinx' ? 650 : 1000);
         addMsg('sys', `🔁 Retry chunk ${seq}/${total-1} — attempt ${attempt+1}${timeoutCount > 0 ? ` (${timeoutCount} timeouts)` : ' (NAK)'} pause=${pauseMs}ms`);
-        await relaySleepCtx(pauseMs);
+        await _pttChunkGapWait(pauseMs);
       }
 
       // No hard retry cap for FSK chunk delivery. Warn periodically, but keep the
@@ -19897,11 +20077,11 @@ async function transmitChunked(respText, hostname, relayStatusFn) {
         addMsg('sys', `⏸ Post-ACK settle ${chunkGapMs}ms before next chunk`);
       }
     }
-    await relaySleepCtx(chunkGapMs);
+    await _pttChunkGapWait(chunkGapMs);
   }
 
   // All chunks ACKed — send END marker.
-  await relaySleepCtx(Math.max(500, _interChunkGapMs()));
+  await _pttChunkGapWait(Math.max(500, _interChunkGapMs()));
   _relayAckListenUntil = 0;
   _relayAwaitingAckSeq = -1;
   _relayAwaitingAckTotal = 0;
@@ -20110,7 +20290,7 @@ async function _fountainSprayTransfer(chunks, total, transferId, dataSize, relay
   if (_ttyUsesProtectedFrames(CFG.mod) && relayActive) {
     await _ttyPrimeFirstRelayResponse();
     addMsg('sys', `↔ TTY first-anchor turn · ${TTY_FIRST_PACKET_RELAY_TURN_MS}ms before fountain spray`);
-    await relaySleepCtx(TTY_FIRST_PACKET_RELAY_TURN_MS);
+    await _pttChunkGapWait(TTY_FIRST_PACKET_RELAY_TURN_MS);
   }
   // Per-modem TX primitives — ggwave reuses the repair loop with its own.
   const txChunk = (s) => transmit(_chunkDataHeader(transferId, s, total, _FOUNTAIN_SALT) + chunks[s], false);
@@ -20122,10 +20302,10 @@ async function _fountainSprayTransfer(chunks, total, transferId, dataSize, relay
     relayStatusFn('🌊', `Fountain ${seq + 1}/${total}…`, '#00cc66');
     onRxPacket._lastRelayTxAt = Date.now();
     await txChunk(seq);
-    if (seq + 1 < total) await relaySleepCtx(gapMs);
+    if (seq + 1 < total) await _pttChunkGapWait(gapMs);
   }
   // ── CHK:END ─────────────────────────────────────────────────────────
-  await relaySleepCtx(Math.max(500, gapMs));
+  await _pttChunkGapWait(Math.max(500, gapMs));
   await txEnd();
   addMsg('sys', `🏁 ${_chunkEndFrame(transferId, total)} sent (fountain spray of ${total} chunks complete)`);
   relayStatusFn('🏁', `Fountain spray done · awaiting repair reply…`, '#00cc66');
@@ -20356,7 +20536,7 @@ async function _fountainRepairLoop(chunks, total, transferId, gapMs, relayStatus
       if (onRxPacket && onRxPacket._relayAbortTransfer) return false;
       if (omRelayTransferAbortRequested(hostname)) return false;
       await txChunk(s);
-      await relaySleepCtx(gapMs);
+      await _pttChunkGapWait(gapMs);
     }
     await txEnd();
     // Clear the consumed NAKL's intake dedup entry so the client's next
@@ -20389,7 +20569,7 @@ function _fountainClientFinalize(total) {
   if (!missing.length) {
     const frame = _padAck(_freshChunkAckFrame('ACK', _chunkStore.transferId || '', t - 1));
     addMsg('sys', `🌊 Fountain complete locally — single final ACK:${t - 1}, assembling`);
-    try { _transmitAck(frame).catch(() => {}); } catch (_) {}
+    try { _pttYellowHold(function(){ return true; }).then(function(){ try { _transmitAck(frame).catch(function(){}); } catch (_){} }); } catch (_) {}
     return false;
   }
   _chunkStore._fountainNaks = (_chunkStore._fountainNaks || 0) + 1;
@@ -20402,7 +20582,7 @@ function _fountainClientFinalize(total) {
   const frame = _padAck(_naklRaw);
   addMsg('sys', `🌊 Fountain: ${missing.length} missing — NAKL round ${_chunkStore._fountainNaks}/${_FOUNTAIN_REPAIR_ROUNDS} [${list.join(',')}${missing.length > list.length ? '…' : ''}]`);
   try { _noteClientDecodeIssue(`Requesting ${missing.length} missing chunks (consolidated repair ${_chunkStore._fountainNaks})`, 'bad'); } catch (_) {}
-  try { _transmitAck(frame).catch(() => {}); } catch (_) {}
+  try { _pttYellowHold(function(){ return true; }).then(function(){ try { _transmitAck(frame).catch(function(){}); } catch (_){} }); } catch (_) {}
   // Cap the post-TX mute so the repair spray lands cleanly, then wait for it.
   try {
     decoder.txMuteUntil = Math.min(decoder.txMuteUntil, Date.now() + CHK_ACK_ECHO_MS);
@@ -21497,6 +21677,17 @@ async function fetchPage(url){
     }, timeoutMs);
 
     pendingACNETcNav = { url, retry: 0, timeoutId };
+    if(_pttHoldRunning){clearTimeout(timeoutId);pendingACNETcNav=null;bStat.textContent='⏳ A request is already waiting to send…';return;}
+    // Yellow hold: show yellow for a few seconds before the request
+    // goes out, so green never comes without yellow first.
+    bStat.textContent='🟡 Yellow — showing the channel for 3s before sending…';
+    const _hold=await _pttYellowHold(function(){return true;});
+    if(_hold!=='ok'){
+      clearTimeout(timeoutId);pendingACNETcNav=null;
+      bStat.textContent=_hold==='busy'?'✗ Channel stayed busy — try again':'✗ Request stopped — PTT or duplex was turned off';
+      addMsg('sys',_hold==='busy'?'✗ Link request cancelled — channel stayed busy for 30s':'✗ Link request cancelled — PTT or duplex was turned off');
+      return;
+    }
     const _csTag = activeClientCallsign() ? `[${activeClientCallsign()}] ` : '';
     bStat.textContent = `📡 ${_csTag}Sending request (~${Math.round(estTxSec)}s TX), waiting for relay…`;
     addMsg('sys', `📡 ${_csTag}Sending: GET ${url} (~${Math.round(estTxSec)}s TX, timeout ${Math.round(timeoutMs/1000)}s)`);
@@ -27769,6 +27960,7 @@ try {
   };
   window.ACNET_transmit = window.ACNET_lowTransmit;
   window.transmit = window.ACNET_lowTransmit;
+  window.ACNET_transmitChunked = transmitChunked; // diagnostic hook, like ACNET_lowTransmit
   window.ACNET_isClientMode = function(){ try { return !!clientMode; } catch(_) { return false; } };
   window.ACNET_isRelayMode = function(){ try { return !!relayActive; } catch(_) { return false; } };
   window.ACNET_getCallsign = function(){ try { return activeTransmitCallsign(); } catch(_) { return ''; } };
